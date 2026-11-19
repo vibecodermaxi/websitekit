@@ -16,7 +16,7 @@ import { defineConfig } from 'tsup';
 export default defineConfig({
   // Image boards are their own entry (`@websitekit/sdk/image-boards`, 2026-10-12): their names —
   // `quote`, `readBlock`, `Rect` — are generic, and the root already has a `readCanEdit` for slots.
-  entry: ['src/index.ts', 'src/image-boards.ts'],
+  entry: ['src/index.ts', 'src/image-boards.ts', 'src/agents.ts'],
   format: ['esm'],
   dts: true,
   sourcemap: true,

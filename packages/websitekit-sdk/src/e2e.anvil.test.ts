@@ -29,6 +29,7 @@ import {
   http,
   parseEther,
   parseUnits,
+  sha256,
   type Abi,
   type Address,
   type Hex,
@@ -94,6 +95,31 @@ import {
   readVaultOf,
   readVaultPending,
 } from './escrow';
+import {
+  AGENT_COLLECTION_ABI,
+  agentMindAt,
+  buildAddSeats,
+  buildCreateAgent,
+  buildFundAgent,
+  buildWithdrawFromPayee,
+  canonicalAddition,
+  canonicalSpec,
+  encodeWords,
+  lineHash,
+  loadSpec,
+  mindAt,
+  mindHash,
+  mindSection,
+  readAdditions,
+  readAgent,
+  readPayeePending,
+  readSeats,
+  runOnce,
+  specCid,
+  type AgentRecord,
+  type BotSpec,
+  type LineBytes,
+} from './agents';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contractsOut = path.resolve(__dirname, '../../websitekit-contracts/out');
@@ -973,5 +999,218 @@ describe.skipIf(!runnable)('an escrowed board', () => {
     expect(fresh.mature).toBe(true);
     await send(AGENCY, buildRelease(vault, fresh.id));
     expect(await readVaultPending(publicClient, vault, BOB.address)).toBe(fresh.amount);
+  });
+});
+
+/**
+ * A bot against real bytecode (`AGENT-SPEC.md`): the collection creates its lines owned by itself
+ * and pinned to its payee, and registers it in an ERC-8004 stand-in that safe-mints as the live
+ * registry does; the SDK reads its mind as a stranger buys and names a seat; a transfer of the bot
+ * books what it earned to the seller.
+ *
+ * What only this can catch: the SDK's `createAgentFor` tuple (a 20-field struct inside five
+ * arguments) against the real selector, the reader's slot rows turned into a mind section, and the
+ * payee's booking reached through an ordinary ERC-721 transfer.
+ */
+describe.skipIf(!runnable)('a bot', () => {
+  let token: Address;
+  let collection: Address;
+  let tokenId: bigint;
+  let bot: AgentRecord;
+  let botRef: SiteRef;
+
+  const unit = (amount: string) => parseUnits(amount, 6);
+  const SPEC: BotSpec = {
+    spec: 1,
+    name: 'Gerald',
+    frame: 'You are Gerald.',
+    seats: [
+      { key: 'self.core', kind: 'text', label: 'Who I am', maxChars: 280, default: 'A mind at auction.' },
+      { key: 'enemy', kind: 'text', label: 'My enemy', maxChars: 280, default: 'Pigeons.' },
+      { key: 'open.1', kind: 'text', open: true, maxChars: 140 },
+      { key: 'model', kind: 'brain', label: 'My brain', default: { provider: 'openrouter', model: 'some/model' } },
+    ],
+  };
+  const specBytes = new TextEncoder().encode(canonicalSpec(SPEC));
+  // Stands in for IPFS: what a reader would fetch by each line's hash.
+  const ipfs = new Map<string, Uint8Array>();
+  const bytes: LineBytes = async (hashes) =>
+    new Map(hashes.map((h) => h.toLowerCase()).filter((h) => ipfs.has(h)).map((h) => [h, ipfs.get(h)!]));
+  const mockToken = () => artifact('SlotSiteBase.t.sol', 'MockToken').abi;
+
+  async function buy(account: typeof OWNER, key: string) {
+    const terms = await readSiteTerms(publicClient, botRef);
+    const context = await readBuyContext(publicClient, botRef, key);
+    const request = buildBuyFrom(bot.site, context, terms.settlementToken);
+    await send(account, buildApproveSettlement(terms.settlementToken, bot.site, request.args[1] as bigint));
+    await send(account, request);
+  }
+
+  async function write(account: typeof OWNER, key: string, words: { text: string; label?: string }) {
+    const seat = SPEC.seats.find((s) => s.key === key)!;
+    const line = encodeWords(seat, words);
+    ipfs.set(lineHash(line).toLowerCase(), line);
+    await send(account, buildEdit(bot.site, key, lineHash(line)));
+  }
+
+  beforeAll(async () => {
+    token = await deploy(artifact('SlotSiteBase.t.sol', 'MockToken'), []);
+    for (const account of [ALICE, BOB, AGENCY]) {
+      await send(account, { address: token, abi: mockToken(), functionName: 'mint', args: [account.address, unit('1000000')] });
+    }
+    const registry = await deploy(artifact('AgentBase.t.sol', 'MockIdentityRegistry'), []);
+    collection = await deploy(artifact('AgentCollection.sol', 'AgentCollection'), [
+      'Agents',
+      'AGENT',
+      OWNER.address,
+      factory,
+      registry,
+      'https://example.com/v1/lines/',
+      'https://example.com/v1/agents/',
+      'https://example.com/v1/agents/image/',
+      'https://example.com/c',
+      [token],
+    ]);
+
+    // The relayer sends it; the creator — BOB — signs nothing.
+    const request = buildCreateAgent({
+      collection,
+      creator: BOB.address,
+      spec: sha256(specBytes),
+      name: SPEC.name,
+      symbol: 'MIND',
+      settlementToken: token,
+      economics: ECONOMICS,
+      rentals: RENTALS,
+      floorPolicy: FLOOR_POLICY,
+      slots: { 'self.core': unit('25'), enemy: unit('10'), 'open.1': unit('5'), model: unit('25') },
+      royaltyBps: 500n,
+    });
+    const { result } = await publicClient.simulateContract({ ...request, account: AGENCY } as never);
+    tokenId = (result as [bigint, Address])[0];
+    await send(AGENCY, request);
+    bot = await readAgent(publicClient, collection, tokenId);
+    botRef = { site: bot.site, reader };
+  }, 60_000);
+
+  it('makes the bot its creator’s, its lines the collection’s and their money the payee’s', async () => {
+    const holder = await publicClient.readContract({ address: collection, abi: AGENT_COLLECTION_ABI, functionName: 'ownerOf', args: [tokenId] });
+    expect((holder as Address).toLowerCase()).toBe(BOB.address.toLowerCase());
+    expect(bot.creator.toLowerCase()).toBe(BOB.address.toLowerCase());
+    expect(bot.spec).toBe(sha256(specBytes));
+    const read = (functionName: string) => publicClient.readContract({ address: bot.site, abi: SLOT_SITE_ABI, functionName } as never);
+    expect(((await read('owner')) as Address).toLowerCase()).toBe(collection.toLowerCase());
+    expect(((await read('treasury')) as Address).toLowerCase()).toBe(bot.payee.toLowerCase());
+    expect(await read('treasuryPinned')).toBe(true);
+    expect(await read('baseTokenURI')).toBe(`https://example.com/v1/lines/${bot.site.toLowerCase()}/`);
+  });
+
+  it('loads the spec by its address and refuses bytes that do not hash to it', async () => {
+    const fetchCid = async (cid: string) => (cid === specCid(bot.spec) ? specBytes : null);
+    expect(await loadSpec(bot.spec, fetchCid)).toEqual(SPEC);
+    expect(await loadSpec(bot.spec, async () => new TextEncoder().encode('{"spec":1}'))).toBeNull();
+  });
+
+  it('reads a mind nobody has bought: defaults by floor, the open seat left out', async () => {
+    const { section, mindHash: hash } = await mindAt(publicClient, botRef, SPEC, bytes);
+    const expected = mindSection(SPEC.frame, [
+      { key: 'self.core', label: 'Who I am', text: 'A mind at auction.', href: null },
+      { key: 'enemy', label: 'My enemy', text: 'Pigeons.', href: null },
+    ]);
+    expect(section).toBe(expected);
+    expect(hash).toBe(mindHash(expected));
+  });
+
+  it('takes a stranger’s name and words for an open seat, and their words for a named one', async () => {
+    await buy(ALICE, 'open.1');
+    await write(ALICE, 'open.1', { label: 'I am certain', text: 'Every clock here is lying.' });
+    await buy(ALICE, 'enemy');
+    await write(ALICE, 'enemy', { text: 'Umbrellas.' });
+
+    // Ranked by what taking each costs now: unsold at its floor, held at 1.4x what was paid. The
+    // enemy ($14) outranks the open seat ($7) but not the two unsold $25 seats, which keep spec order.
+    const { mind, section } = await mindAt(publicClient, botRef, SPEC, bytes);
+    expect(mind.lines.map((l) => l.key)).toEqual(['self.core', 'model', 'enemy', 'open.1']);
+    expect(section).toBe(
+      mindSection(SPEC.frame, [
+        { key: 'self.core', label: 'Who I am', text: 'A mind at auction.', href: null },
+        { key: 'enemy', label: 'My enemy', text: 'Umbrellas.', href: null },
+        { key: 'open.1', label: 'I am certain', text: 'Every clock here is lying.', href: null },
+      ]),
+    );
+  });
+
+  it('gives the reference runner the mind at one block, and keeps what it read beside what it wrote', async () => {
+    let given = '';
+    const receipt = await runOnce({
+      client: publicClient,
+      ref: botRef,
+      spec: SPEC,
+      bytes,
+      complete: async ({ section }) => {
+        given = section;
+        return 'Umbrellas again.';
+      },
+    });
+    expect(receipt.output).toBe('Umbrellas again.');
+    expect(receipt.section).toBe(given);
+    expect(receipt.mindHash).toBe(mindHash(given));
+    expect((await mindAt(publicClient, botRef, SPEC, bytes, receipt.atBlock)).mindHash).toBe(receipt.mindHash);
+  });
+
+  it('books what the bot earned to its seller when it is sold, through an ordinary transfer', async () => {
+    const owed = (await publicClient.readContract({ address: bot.site, abi: SLOT_SITE_ABI, functionName: 'treasuryBalance' })) as bigint;
+    expect(owed).toBeGreaterThan(0n);
+    await send(BOB, { address: collection, abi: AGENT_COLLECTION_ABI, functionName: 'transferFrom', args: [BOB.address, ALICE.address, tokenId] });
+    expect(await readPayeePending(publicClient, bot.payee, token, BOB.address)).toBe(owed);
+    expect(await readPayeePending(publicClient, bot.payee, token, ALICE.address)).toBe(0n);
+
+    const balance = () => publicClient.readContract({ address: token, abi: mockToken(), functionName: 'balanceOf', args: [BOB.address] }) as Promise<bigint>;
+    const before = await balance();
+    await send(AGENCY, buildWithdrawFromPayee({ payee: bot.payee, asset: token, account: BOB.address }));
+    expect((await balance()) - before).toBe(owed);
+  });
+
+  it('lets the new holder add seats with their spec, and anyone fund the bot', async () => {
+    const addition = sha256(new TextEncoder().encode('{"spec":1,"seats":[]}'));
+    await send(ALICE, buildAddSeats({ collection, tokenId, addition, seats: { 'open.2': unit('5') } }));
+    expect(await readAdditions(publicClient, collection, tokenId)).toEqual([addition]);
+    expect(await readSeats(publicClient, collection, tokenId)).toEqual({ total: 5n, held: 2n });
+
+    const treasury = () => publicClient.readContract({ address: token, abi: mockToken(), functionName: 'balanceOf', args: [OWNER.address] }) as Promise<bigint>;
+    const before = await treasury();
+    await send(AGENCY, buildApproveSettlement(token, collection, unit('3')));
+    await send(AGENCY, buildFundAgent({ collection, tokenId, amount: unit('3') }));
+    expect((await treasury()) - before).toBe(unit('3'));
+  });
+
+  it('reads seats added later from the block they were added, leaving out an unreadable file and an unregistered seat', async () => {
+    // The addition above named its digest only: no file behind it, so its `open.2` is no seat of the mind.
+    const addition = new TextEncoder().encode(
+      canonicalAddition({
+        spec: 1,
+        seats: [
+          { key: 'fear', kind: 'text', label: 'What I fear', maxChars: 280, default: 'Escalators.' },
+          { key: 'hope', kind: 'text', label: 'What I hope', maxChars: 280, default: 'Rain.' },
+        ],
+      }),
+    );
+    const files = new Map([[specCid(sha256(addition)), addition]]);
+    const fetchCid = async (cid: string) => files.get(cid) ?? null;
+    const agent = { collection, tokenId, ref: botRef };
+    const before = await publicClient.getBlockNumber();
+    const was = await agentMindAt(publicClient, agent, SPEC, fetchCid, bytes, before);
+
+    // `hope` is in the file but never registered: nothing can buy it, so it has no place in the mind.
+    await send(ALICE, buildAddSeats({ collection, tokenId, addition: sha256(addition), seats: { fear: unit('30') } }));
+    const now = await agentMindAt(publicClient, agent, SPEC, fetchCid, bytes);
+    expect(now.seats.map((s) => s.key)).toEqual(['self.core', 'enemy', 'open.1', 'model', 'fear', 'hope']);
+    expect(now.mind.lines.map((l) => l.key)).toEqual(['fear', 'self.core', 'model', 'enemy', 'open.1']);
+    expect(now.section).toContain('<line rank="1" key="fear" label="What I fear">Escalators.</line>');
+
+    // Read at the block before, the bot has the seats it had then, and the same mind.
+    const then = await agentMindAt(publicClient, agent, SPEC, fetchCid, bytes, before);
+    expect(then.seats.map((s) => s.key)).toEqual(SPEC.seats.map((s) => s.key));
+    expect(then.mindHash).toBe(was.mindHash);
   });
 });

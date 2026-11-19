@@ -41,6 +41,8 @@ export const TARGETS = [
   ['ImageBoard.sol', 'ImageBoard', 'ImageBoard.json'],
   ['ImageBoardCollection.sol', 'ImageBoardCollection', 'ImageBoardCollection.json'],
   ['ImageBoardRenderer.sol', 'ImageBoardRenderer', 'ImageBoardRenderer.json'],
+  ['AgentCollection.sol', 'AgentCollection', 'AgentCollection.json'],
+  ['AgentPayee.sol', 'AgentPayee', 'AgentPayee.json'],
 ];
 
 let wrote = 0;

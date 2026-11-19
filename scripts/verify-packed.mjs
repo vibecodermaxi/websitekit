@@ -23,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PACKAGES = ['packages/websitekit-sdk', 'packages/websitekit-react', 'packages/create-websitekit'];
+const PACKAGES = ['packages/websitekit-sdk', 'packages/websitekit-react', 'packages/create-websitekit', 'packages/websitekit-runner'];
 
 /** Every path an installed consumer can be sent to, flattened out of the manifest. */
 function entryPoints(manifest) {

@@ -102,6 +102,19 @@ importers:
         specifier: 2.55.8
         version: 2.55.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.4.3)
 
+  packages/websitekit-runner:
+    dependencies:
+      '@websitekit/sdk':
+        specifier: workspace:^
+        version: link:../websitekit-sdk
+      viem:
+        specifier: 2.55.8
+        version: 2.55.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.4.3)
+    devDependencies:
+      '@types/node':
+        specifier: 26.1.1
+        version: 26.1.1
+
   packages/websitekit-sdk:
     devDependencies:
       '@types/node':

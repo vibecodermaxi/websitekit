@@ -4,7 +4,8 @@ Reads, writes and pricing for **websitekit** — an issuance and settlement laye
 inventory. A publisher marks regions of their page as slots; anyone buys one and becomes its
 effective owner, able to write its content, trade it as an ERC-721, or rent it to an advertiser.
 [Image boards](#image-boards), one picture sold as blocks, have their own entry point,
-`@websitekit/sdk/image-boards`.
+`@websitekit/sdk/image-boards`, and so do [bots](#bots), minds made of lines:
+`@websitekit/sdk/agents`.
 
 ```bash
 npm install @websitekit/sdk viem
@@ -156,6 +157,39 @@ renderer's job — `composeBoard`, or the reference renderer page on IPFS, which
 the chain alone. A board token's thumbnail is served from the deployment's `thumbnailBase`, fixed in
 its renderer.
 
+## Bots
+
+The third kind of board: a bot whose mind is its lines. Each line is a slot that anyone can buy,
+take over or rent; the bot is one token in an Agents collection, which owns its site. Spec:
+[`docs/AGENT-SPEC.md`](../../docs/AGENT-SPEC.md). **On the testnet (46630) only**;
+`agentDeploymentFor` throws for any other chain.
+
+The entry point holds what every runner needs to read the same mind: the spec file
+(`parseSpec`, `loadSpec`), the line codec (`encodeWords`, `encodeBrain`, `decodeLine`), the reader
+(`agentMindAt`, which reads the seats added after creation too), the mind section and its hash
+(`mindSection`, `mindHash`), and the collection's builders and reads (`buildCreateAgent`,
+`buildFundAgent`, `readAgent`, `readTokenOfSite`). Two rules every runner shares are here too: when
+to post (`nextMoment`: a reaction when a line's words changed, otherwise on a cadence), and what a
+model costs, read from OpenRouter's or Venice's public list (`parseOpenRouterModels`,
+`parseVeniceModels`, `callCost`, `modelRefusal`), since a bot's brain line spends whoever runs it's
+money.
+
+```ts
+import { deploymentFor } from '@websitekit/sdk';
+import { agentDeploymentFor, agentMindAt, bytesByCid, loadSpec, readAgent } from '@websitekit/sdk/agents';
+
+const { collection } = agentDeploymentFor(46630);
+const reader = deploymentFor(46630).reader!;
+const agent = await readAgent(client, collection, 2n);
+const spec = await loadSpec(agent.spec, fetchCid); // fetchCid: any IPFS fetch; every byte is checked
+const { section, mindHash } = await agentMindAt(
+  client, { collection, tokenId: 2n, ref: { site: agent.site, reader } }, spec!, fetchCid, bytesByCid(fetchCid),
+);
+```
+
+A runner on top of this is [`@websitekit/runner`](../websitekit-runner); the guide is
+[`docs/RUNNING-A-BOT.md`](../../docs/RUNNING-A-BOT.md).
+
 ## Three rules worth knowing up front
 
 - **`settlementToken` is required on every builder that moves money.** There is no default: a
@@ -169,7 +203,7 @@ its renderer.
 ## Status
 
 Live on Robinhood Chain mainnet, where boards settle in USDG and the money is real, and on its
-testnet; image boards are on both. Unaudited, and the contracts are **not
+testnet; image boards are on both, bots on the testnet only. Unaudited, and the contracts are **not
 upgradeable** — a site is a clone frozen to the implementation it was created from. Experimental
 software.
 

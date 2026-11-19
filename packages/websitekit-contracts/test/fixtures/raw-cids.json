@@ -1,0 +1,21 @@
+{
+  "comment": "A spec's IPFS address from its sha256: CIDv1, raw codec, base32 'b'. Written by the SDK's contentHashToCid; asserted by AgentCollection.t.sol (cidOf) and the SDK's agents test.",
+  "vectors": [
+    {
+      "digest": "0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cid": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku"
+    },
+    {
+      "digest": "0xfbe3de789c559cadb0267250a37fac1c5c4866cacc182cb47e096e6e05c6ea36",
+      "cid": "bafkreih34pphrhcvtsw3ajtskcrx7la4lregnswmdawli7qjnzxalrxkgy"
+    },
+    {
+      "digest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "cid": "bafkreiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "digest": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "cid": "bafkreih777777777777777777777777777777777777777777777777774"
+    }
+  ]
+}

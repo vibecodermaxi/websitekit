@@ -39,8 +39,9 @@ via_ir = false
 
 # GenPriceVectors.s.sol writes the parity grid to out/price-vectors.jsonl, which the TypeScript
 # twin's test reads. Read-write on ./out only — a generator must never be able to reach the sources
-# it is generating vectors from.
-fs_permissions = [{ access = "read-write", path = "./out" }]
+# it is generating vectors from. ./test/fixtures is READ only: fixtures another runtime wrote and
+# both ends assert (raw-cids.json, the SDK's `contentHashToCid` against `AgentCollection.cidOf`).
+fs_permissions = [{ access = "read-write", path = "./out" }, { access = "read", path = "./test/fixtures" }]
 
 # GenImageGridVectors.s.sol is one long run() and outgrew forge's default of 2^30. Forge 1.8 turned
 # `isolate` on by default, running each top-level call as its own transaction, which took the
@@ -55,3 +56,7 @@ line_length = 118
 # `forge fmt` is safe to run on this package rather than being a 400-line reformat waiting to
 # happen.
 bracket_spacing = true
+# The bot collection is deployed and verified on 46630 from this exact source, and its mainnet deploy
+# was rehearsed from it (2026-11-19): reformatting it would move its metadata hash, so the published
+# source would stop matching the verified one. Formatted when it next changes for a reason of its own.
+ignore = ["src/AgentCollection.sol"]

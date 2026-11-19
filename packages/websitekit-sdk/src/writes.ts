@@ -703,7 +703,7 @@ export interface SiteConfigTuple {
   royaltyBps: bigint;
 }
 
-/** A site's set-up without the call that deploys it. */
+/** A site's set-up without the call that deploys it: what `buildCreateSite` and a bot's creation share. */
 export type SiteConfigOptions = Omit<BuildCreateSiteOptions, 'factory' | 'owner'>;
 
 /**
@@ -741,7 +741,7 @@ export function buildCreateSite(
 
 /**
  * The `SiteConfig` struct and the slots' keys and floors, checked against the contract's clamps —
- * the one implementation behind `buildCreateSite`.
+ * the one implementation behind `buildCreateSite` and `buildCreateAgent` (`@websitekit/sdk/agents`).
  */
 export function siteConfigOf(options: SiteConfigOptions): { config: SiteConfigTuple; keys: Hex[]; floors: bigint[] } {
   const { economics, rentals, floorPolicy, slots = {}, royaltyBps = 0n } = options;

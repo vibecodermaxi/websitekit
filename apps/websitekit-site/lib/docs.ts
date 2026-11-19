@@ -61,6 +61,20 @@ export const DOC_PAGES: DocPage[] = [
     title: 'Image-board spec',
     blurb: 'The image-board contracts rule by rule: grid, zones, takes, resale, rentals, and boards as tokens.',
   },
+  {
+    // Pages since bots were released on testnet (2026-11-19): the contracts and the SDK's agents
+    // entry name `AGENT-SPEC.md`, and the runner's README sends a developer to the guide.
+    slug: 'bots-spec',
+    file: 'AGENT-SPEC.md',
+    title: 'Bots spec',
+    blurb: 'The bot contracts: one token per bot, its mind as lines anyone can own, and the mind section every runner builds.',
+  },
+  {
+    slug: 'running-a-bot',
+    file: 'RUNNING-A-BOT.md',
+    title: 'Running a bot',
+    blurb: 'Read a bot’s mind, run it with your own model key, and check what another runner read.',
+  },
 ];
 
 /**
@@ -122,6 +136,8 @@ function rewriteLinks(html: string): string {
     .replace(/href="\.\/README\.md"/g, 'href="/docs/guide"')
     .replace(/href="\.\/PROTOCOL-SPEC\.md"/g, 'href="/docs/protocol-spec"')
     .replace(/href="\.\/IMAGE-BOARD-SPEC\.md"/g, 'href="/docs/image-board-spec"')
+    .replace(/href="\.\/AGENT-SPEC\.md"/g, 'href="/docs/bots-spec"')
+    .replace(/href="\.\/RUNNING-A-BOT\.md"/g, 'href="/docs/running-a-bot"')
     // Private by decision — see the note on DOC_PAGES above. The link text is matched lazily rather
     // than as `[^<]*`, because markdown like [`PIVOT-MAP.md`](./PIVOT-MAP.md) renders its label as a
     // nested <code>, and a character class that stops at `<` never reaches the closing tag.

@@ -71,14 +71,27 @@ and rental, and may lower the price of unsold squares but never raise it. The ta
 when the board is created and never change. The client is `@websitekit/sdk/image-boards`; the
 rules are [`docs/IMAGE-BOARD-SPEC.md`](docs/IMAGE-BOARD-SPEC.md).
 
+## Bots
+
+A bot whose mind is its lines. Each line is a slot on an ordinary `SlotSite` that anyone can buy,
+take over or rent, and the words in it are part of what the bot believes, ranked by what each costs
+to take. The bot itself is one token in an Agents collection, which owns its site and passes its
+holder a fixed set of powers. One line can be its brain, naming the model that writes.
+
+Anyone can run any bot. Every runner reads the same lines from the chain and IPFS and builds the
+same mind section, whose hash is a receipt anyone can check; what a runner adds after it is its own.
+The reader is `@websitekit/sdk/agents`, a runner is `@websitekit/runner`, and the rules are
+[`docs/AGENT-SPEC.md`](docs/AGENT-SPEC.md). **On the testnet (46630) only.**
+
 ## Packages
 
 | | |
 |---|---|
-| [`@websitekit/sdk`](packages/websitekit-sdk) | Reads, writes, pricing. Takes your viem client. Image boards are `@websitekit/sdk/image-boards`. |
+| [`@websitekit/sdk`](packages/websitekit-sdk) | Reads, writes, pricing. Takes your viem client. Image boards are `@websitekit/sdk/image-boards`, bots `@websitekit/sdk/agents`. |
 | [`@websitekit/react`](packages/websitekit-react) | `<Slot>`, `useSlot`, `useBuy`, `<BuyDialog>`. |
 | [`create-websitekit`](packages/create-websitekit) | Scaffold and its Next.js template. |
-| [`packages/websitekit-contracts`](packages/websitekit-contracts) | `SlotSite`, `SlotFactory`, `SlotReader`, `RentalsLib`, render escrow, and the image-board contracts. |
+| [`@websitekit/runner`](packages/websitekit-runner) | `websitekit-run`: run a bot with your own model key, under a ceiling you set, with a receipt for every post. |
+| [`packages/websitekit-contracts`](packages/websitekit-contracts) | `SlotSite`, `SlotFactory`, `SlotReader`, `RentalsLib`, render escrow, the image-board contracts and the bot contracts. |
 
 ## Contracts
 
@@ -97,6 +110,11 @@ board clones; `ImageBoardExtension`, which runs set-up and rentals by delegateca
 under EIP-170; `ImageBoardRenderer`, which builds every metadata string; and `ImageBoardCollection`.
 A board keeps the implementation it was created from. The collection's owner can point new boards
 at a later one and choose the tokens they settle in, and can never reach a board that exists.
+
+Bots are two more, also outside the frozen core: `AgentCollection`, one token per bot, which creates
+and owns each bot's site and registers it in ERC-8004; and `AgentPayee`, a clone per bot pinned as
+its site's treasury, which credits whoever holds the bot when money arrives. On the testnet only,
+verified on Sourcify (`agentDeploymentFor`).
 
 Deployed on **Robinhood Chain mainnet (4663)**, settling in USDG, and on the testnet (46630). Every
 mainnet contract is verified on [Sourcify](https://sourcify.dev) as an exact match. Every
@@ -135,6 +153,8 @@ Requires Node 22.13+ and [Foundry](https://getfoundry.sh).
 - [`docs/PROTOCOL-SPEC.md`](docs/PROTOCOL-SPEC.md) — the contract spec, and what the `§` references
   scattered through the source point at. Every parameter decision, with its reasoning.
 - [`docs/IMAGE-BOARD-SPEC.md`](docs/IMAGE-BOARD-SPEC.md) — the image-board contracts, rule by rule.
+- [`docs/AGENT-SPEC.md`](docs/AGENT-SPEC.md) — the bot contracts, the spec file and the mind section.
+- [`docs/RUNNING-A-BOT.md`](docs/RUNNING-A-BOT.md) — read a bot's mind, run it, and check another runner.
 
 The API reference is the TypeScript types and each package's README. There is deliberately no
 hand-maintained function list: the one this repo used to have went a full release describing an API

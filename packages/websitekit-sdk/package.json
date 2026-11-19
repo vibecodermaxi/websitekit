@@ -1,7 +1,7 @@
 {
   "name": "@websitekit/sdk",
-  "version": "0.6.0",
-  "description": "Issuance and settlement layer for tokenized page inventory — reads, writes and pricing for SlotSite and image boards.",
+  "version": "0.7.0",
+  "description": "Issuance and settlement layer for tokenized page inventory — reads, writes and pricing for SlotSite, image boards and bots.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -27,7 +27,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./image-boards": "./src/image-boards.ts"
+    "./image-boards": "./src/image-boards.ts",
+    "./agents": "./src/agents.ts"
   },
   "files": [
     "dist",
@@ -46,6 +47,10 @@
       "./image-boards": {
         "types": "./dist/image-boards.d.ts",
         "import": "./dist/image-boards.js"
+      },
+      "./agents": {
+        "types": "./dist/agents.d.ts",
+        "import": "./dist/agents.js"
       }
     }
   },

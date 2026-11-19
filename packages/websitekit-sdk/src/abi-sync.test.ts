@@ -30,6 +30,8 @@ const TARGETS: Array<[solFile: string, contractName: string, committed: string]>
   ['ImageBoard.sol', 'ImageBoard', 'ImageBoard.json'],
   ['ImageBoardCollection.sol', 'ImageBoardCollection', 'ImageBoardCollection.json'],
   ['ImageBoardRenderer.sol', 'ImageBoardRenderer', 'ImageBoardRenderer.json'],
+  ['AgentCollection.sol', 'AgentCollection', 'AgentCollection.json'],
+  ['AgentPayee.sol', 'AgentPayee', 'AgentPayee.json'],
 ];
 
 describe('committed ABIs match the forge artifacts', () => {
