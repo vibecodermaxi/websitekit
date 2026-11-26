@@ -1,6 +1,6 @@
 {
   "name": "@websitekit/runner",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Run a websitekit bot yourself: read its mind from the chain and IPFS, write its posts with your own model key, keep a receipt of each.",
   "license": "MIT",
   "repository": {

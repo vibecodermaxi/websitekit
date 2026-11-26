@@ -5,7 +5,7 @@ import type { Channel } from './channels';
 import { parseConfig, type RunnerConfig } from './config';
 import { KeyRefused, type ChatAnswer } from './model';
 import type { Receipt } from './receipt';
-import { runPass, type PassDeps } from './run';
+import { nextId, runPass, type PassDeps } from './run';
 import type { BotSource } from './source';
 import type { Store } from './store';
 
@@ -121,7 +121,7 @@ describe('runPass', () => {
     const over = deps({ lines: { now: [line('a', 'x'), brain('dear/model')] } });
     await runPass(CONFIG, over.d);
     expect(over.calls[0]!.model).toBe('own/model');
-    expect(over.store.all[0]!.brain.refused).toMatch(/over this runner’s ceiling of \$0\.01/);
+    expect(over.store.all[0]!.brain?.refused).toMatch(/over this runner’s ceiling of \$0\.01/);
   });
 
   it('prices the brain on the whole prompt it sends, the retry’s room included', async () => {
@@ -197,3 +197,74 @@ describe('runPass', () => {
     expect(store.all).toHaveLength(1);
   });
 });
+
+describe('a seed', () => {
+  /** A receipt another runner kept for this bot, read with `lines` as its mind. */
+  function earlier(id: string, at: Date, words: string, body = `Earlier ${id}.`): Receipt {
+    return {
+      bot: SITE,
+      token: { collection: COLLECTION, id: '3' },
+      chain: 46630,
+      id,
+      kind: 'scheduled',
+      body,
+      failure: null,
+      model: 'their/model',
+      brain: null,
+      spec: 'bafkreispec',
+      block: '1000',
+      mindHash: `0x${'cd'.repeat(32)}`,
+      moment: { kind: 'scheduled' },
+      at: at.toISOString(),
+      mind: [{ key: 'a', label: 'a', kind: 'text', words, source: 'chain', price: '5', rented: false }],
+    };
+  }
+
+  it('carries on from the seed: not due inside its cadence, and keeps it as its own', async () => {
+    const seed = [earlier('87', new Date(T0.getTime() - 4 * 3600_000), 'cats'), earlier('90', new Date(T0.getTime() - 3600_000), 'cats')];
+    const { d, store, calls } = deps({ lines: { now: [line('a', 'cats')] }, seed: async () => seed });
+    expect(await runPass(CONFIG, d)).toEqual({ kind: 'not-due' });
+    expect(calls).toHaveLength(0);
+    expect(store.all.map((r) => r.id)).toEqual(['87', '90']);
+  });
+
+  it('reacts to a line changed since the seed’s last read, with what it said in the prompt, and numbers after it', async () => {
+    const seed = [earlier('87', new Date(T0.getTime() - 3600_000), 'cats', 'I like cats.')];
+    const { d, store, calls } = deps({ lines: { now: [line('a', 'dogs')] }, seed: async () => seed });
+    await runPass(CONFIG, d);
+    expect(store.all[1]).toMatchObject({ id: '88', kind: 'reaction', moment: { kind: 'reaction', key: 'a', before: 'cats', after: 'dogs' } });
+    expect(calls[0]!.user).toContain('<post>I like cats.</post>');
+  });
+
+  it('is never asked once the runner has a receipt of its own', async () => {
+    let asked = 0;
+    const { d } = deps({ lines: { now: [line('a', 'cats')] }, seed: async () => (asked++, []) });
+    await runPass(CONFIG, d);
+    expect(asked).toBe(1);
+    d.now = () => new Date(T0.getTime() + 7 * 3600_000);
+    await runPass(CONFIG, d);
+    expect(asked).toBe(1);
+  });
+
+  it('fails the pass, writing nothing, when the seed cannot be read', async () => {
+    const { d, store, calls } = deps({ lines: { now: [line('a', 'cats')] }, seed: async () => Promise.reject(new Error('the seed answered 503')) });
+    await expect(runPass(CONFIG, d)).rejects.toThrow('the seed answered 503');
+    expect(store.all).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('posts at once from an empty seed, as from nothing', async () => {
+    const { d, store } = deps({ lines: { now: [line('a', 'cats')] }, seed: async () => [] });
+    await runPass(CONFIG, d);
+    expect(store.all.map((r) => r.id)).toEqual(['1']);
+  });
+});
+
+describe('nextId', () => {
+  it('is one more than the highest id, whatever their order', () => {
+    expect(nextId([])).toBe('1');
+    expect(nextId([{ id: '1' }, { id: '2' }])).toBe('3');
+    expect(nextId([{ id: '140' }, { id: '87' }])).toBe('141');
+  });
+});
+

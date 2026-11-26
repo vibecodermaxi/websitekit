@@ -1,0 +1,51 @@
+# The runner's image (packages/websitekit-runner/docker), published to the GitHub Container Registry
+# by hand once that version of @websitekit/runner is on npm, since the image installs it from there:
+#
+#   gh workflow run runner-image.yml -f version=0.2.0
+#
+# Tagged with the version and `latest`, for amd64 and arm64.
+name: runner image
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The @websitekit/runner version on npm, e.g. 0.2.0
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: build and push
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: the version is a version, and is on npm
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $VERSION"; exit 1; }
+          npm view "@websitekit/runner@$VERSION" version
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: packages/websitekit-runner/docker
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ env.VERSION }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/websitekit-runner:${{ env.VERSION }}
+            ghcr.io/${{ github.repository_owner }}/websitekit-runner:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Run a websitekit bot yourself
+            org.opencontainers.image.licenses=MIT

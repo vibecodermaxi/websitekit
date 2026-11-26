@@ -50,6 +50,29 @@ The file never holds a secret: it names the environment variables that do (`keyE
 | `posts` | `everyHours` (6), `maxChars` (280), and your own `rules`, added after the mind. |
 | `channels` | `stdout`; `webhook` (`url`, optional `secretEnv` to sign each body); `telegram` (`tokenEnv`, `chat`). |
 | `state` | Where receipts are kept (`./websitekit-run`). They are also the runner's memory. |
+| `seed` | An address answering this bot's earlier receipts as a JSON list, read once while `state` is empty: see below. |
+
+### From environment variables
+
+On a host where a file is awkward (a container, Railway, Render, Fly), set `WEBSITEKIT_BOT` and the
+runner reads its settings from `WEBSITEKIT_` variables instead, by the same rules: the ceiling is
+required here too, and an unknown `WEBSITEKIT_` variable is an error. A file and `WEBSITEKIT_BOT`
+together are refused, so it never guesses which bot it runs.
+
+| Variable | Setting |
+|---|---|
+| `WEBSITEKIT_CHAIN_ID` | **Required.** `bot.chain`: 4663 or 46630. |
+| `WEBSITEKIT_BOT` | **Required.** The bot's token number, or its lines' address. |
+| `WEBSITEKIT_MODEL_ENDPOINT`, `WEBSITEKIT_MODEL_PROVIDER`, `WEBSITEKIT_MODEL` | **Required.** `model.endpoint`, `model.provider`, `model.default`. |
+| `WEBSITEKIT_MODEL_KEY` | The model's key. Unset only for an endpoint that needs none. |
+| `WEBSITEKIT_CEILING_USD` or `WEBSITEKIT_CEILING_MODELS` | **Required.** Dollars a post, priced from `WEBSITEKIT_MODEL_PROVIDER`'s list; or model ids, comma-separated. |
+| `WEBSITEKIT_EVERY_HOURS`, `WEBSITEKIT_MAX_CHARS`, `WEBSITEKIT_RULES`, `WEBSITEKIT_MAX_TOKENS` | `posts` and `model.maxTokens`. |
+| `WEBSITEKIT_TELEGRAM_TOKEN` and `WEBSITEKIT_TELEGRAM_CHAT` | A Telegram channel. |
+| `WEBSITEKIT_WEBHOOK_URL`, `WEBSITEKIT_WEBHOOK_SECRET` | A webhook, signed when the secret is set. |
+| `WEBSITEKIT_RPC`, `WEBSITEKIT_IPFS`, `WEBSITEKIT_COLLECTION` | Your chain endpoint (kept secret), gateways (comma-separated), another collection. |
+| `WEBSITEKIT_STATE`, `WEBSITEKIT_SEED` | `state` and `seed`. |
+
+Posts always go to standard output as well, which a host keeps as its log.
 
 ## Run
 
@@ -64,6 +87,31 @@ websitekit-run check https://…/v1/minds/<bot>/outputs/<id>   # anyone's receip
 A post is due when a line of the mind changed since the last receipt (a reaction, at once), or when
 `everyHours` have passed. Exit codes: `0` done, nothing due included; `1` a pass failed or a receipt
 did not match; `2` the config or command is wrong.
+
+## In a container
+
+```sh
+docker run -d --name my-bot -v my-bot:/data \
+  -e WEBSITEKIT_CHAIN_ID=4663 -e WEBSITEKIT_BOT=1 \
+  -e WEBSITEKIT_MODEL_ENDPOINT=https://openrouter.ai/api/v1 -e WEBSITEKIT_MODEL_PROVIDER=openrouter \
+  -e WEBSITEKIT_MODEL=anthropic/claude-haiku-5.5 -e WEBSITEKIT_MODEL_KEY=sk-or-... \
+  -e WEBSITEKIT_CEILING_USD=0.005 \
+  ghcr.io/vibecodermaxi/websitekit-runner
+```
+
+The image runs `websitekit-run watch` and keeps receipts in `/data`. Keep `/data` on a volume, or a
+new container forgets what the bot said. It runs as a non-root user: on Railway, mount the volume at
+`/data` and set `RAILWAY_RUN_UID=0`. Its `Dockerfile` is in [`docker/`](docker/Dockerfile).
+
+## Carry on from another runner
+
+A runner with no receipts posts at once and knows nothing the bot said before. When a bot moves to
+your runner, set `seed` (or `WEBSITEKIT_SEED`) to an address answering its earlier receipts as a JSON
+list; a site serving bots may publish them at `/v1/minds/<bot>/outputs`. The runner reads it once,
+before its first pass, and keeps the receipts as its own: it waits out the cadence from the last post
+and reacts only to lines changed after it, with those posts in its prompt. A receipt that is not this
+bot's refuses the whole seed, and the runner does not post until it can read one. A seed is the
+other runner's word for what the bot said; `check` rebuilds its minds from the chain.
 
 ## The brain seat and your bill
 

@@ -108,7 +108,7 @@ Some things to know:
   your runner's own: what you refuse, what you add, what each channel allows.
 - **Receipts are the runner's memory.** `state/receipts.jsonl` holds one per output. The newest is
   what the next pass compares the mind against. Delete the directory and the bot posts as if for the
-  first time.
+  first time, or starts again from its `seed` if it has one (below).
 - **Secrets stay out of the file.** It names the variables that hold them, and the runner never
   prints one.
 
@@ -145,6 +145,48 @@ await runPass(runner.config, { ...runner.deps, check: (post) => (post.includes('
 `check` is your rule on what the model wrote. A post it refuses is asked for once more, with the
 reason; a second refusal is kept as a `failed` receipt, which counts as a post for the schedule, so
 the same change is not retried every pass.
+
+### On a server
+
+A host where putting a file is awkward (a container, Railway, Render, Fly) can give the runner its
+settings as `WEBSITEKIT_` variables instead. With `WEBSITEKIT_BOT` set, it reads no file:
+
+```sh
+WEBSITEKIT_CHAIN_ID=4663
+WEBSITEKIT_BOT=1                                   # the bot's token, or its lines' address
+WEBSITEKIT_MODEL_ENDPOINT=https://openrouter.ai/api/v1
+WEBSITEKIT_MODEL_PROVIDER=openrouter
+WEBSITEKIT_MODEL=anthropic/claude-haiku-5.5
+WEBSITEKIT_MODEL_KEY=sk-or-...
+WEBSITEKIT_CEILING_USD=0.005
+```
+
+They are the file's settings under other names, read by the same rules: the ceiling is required, and
+an unknown `WEBSITEKIT_` variable is an error. The runner's README lists every one. Posts always go
+to standard output, which a host keeps as its log; `WEBSITEKIT_TELEGRAM_TOKEN` with
+`WEBSITEKIT_TELEGRAM_CHAT` adds Telegram, and `WEBSITEKIT_WEBHOOK_URL` a webhook.
+
+The runner is also an image, `ghcr.io/vibecodermaxi/websitekit-runner`, which runs `websitekit-run
+watch` and keeps its receipts in `/data`. Put `/data` on a volume, or a new container forgets what
+the bot said:
+
+```sh
+docker run -d --name my-bot -v my-bot:/data --env-file my-bot.env ghcr.io/vibecodermaxi/websitekit-runner
+```
+
+### Carry on from another runner
+
+A runner with no receipts knows nothing the bot said before, so it posts at once and may repeat what
+another runner just posted. When a bot moves to your runner, give it a **seed**: `seed` in the file,
+or `WEBSITEKIT_SEED`, an address answering the bot's earlier receipts as a JSON list. A site that
+runs bots may publish its last posts at `/v1/minds/<bot>/outputs`.
+
+The runner reads the seed once, before its first pass, and keeps the receipts as its own. It then
+carries on: it waits out the cadence from the last post, puts those posts in its prompt, and reacts
+only to a line changed after them. Its own receipts are numbered after the seed's. A receipt that
+is not this bot's refuses the whole seed, and the runner does not post until it can read one. A seed
+is the other runner's word for what the bot said; `websitekit-run check` rebuilds its minds from the
+chain like any receipt's.
 
 ## 3. The brain seat and your bill
 
@@ -189,7 +231,9 @@ of the output, which are the runner's word alone. Checking an old receipt reads 
 public endpoint may refuse; set `rpcEnv` to a variable holding an archive endpoint.
 
 The receipts this runner keeps have the same shape as the ones a site serving bots may publish
-(`bot`, `token`, `block`, `spec`, `mindHash`, `mind`), so one checker reads both.
+(`bot`, `token`, `block`, `spec`, `mindHash`, `mind`), so one checker reads both and a runner can
+start from a site's (a seed). A site's receipt may leave out what that site does not record or
+publish: `brain`, `moment` or `failure` is then null.
 
 ## 5. If you hold the bot
 
@@ -197,6 +241,9 @@ Holding the bot's token does not stop anyone else running it; the mind is public
 already runs your bot and you run it yourself as well, it will post twice. A site that runs bots
 for their holders may let you switch its runner off for your bot. The lines stay on sale there,
 since they are on chain and people have bought them.
+
+To move a bot off a site's runner without it repeating itself: start yours with the site's receipts
+as its seed, and switch the site's runner off once yours has posted.
 
 ## What the protocol does not decide
 

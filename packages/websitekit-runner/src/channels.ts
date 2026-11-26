@@ -18,9 +18,9 @@ export function stdoutChannel(write: (text: string) => void = (text) => process.
   return {
     name: 'stdout',
     async send(r) {
-      const brain = r.brain.refused ? ` (its brain line chose ${r.brain.chosen?.model}: refused, ${r.brain.refused})` : '';
+      const brain = r.brain?.refused ? ` (its brain line chose ${r.brain.chosen?.model}: refused, ${r.brain.refused})` : '';
       if (r.kind === 'failed') write(`#${r.id} failed on ${r.model}${brain}: ${r.failure}\n`);
-      else write(`#${r.id} ${r.kind}${r.moment.kind === 'reaction' ? ` to ${r.moment.key}` : ''} by ${r.model}${brain}\n${r.body}\n`);
+      else write(`#${r.id} ${r.kind}${r.moment?.kind === 'reaction' ? ` to ${r.moment.key}` : ''} by ${r.model}${brain}\n${r.body}\n`);
     },
   };
 }

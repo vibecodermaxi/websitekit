@@ -17,6 +17,9 @@ import { recentPosts, type Store } from './store';
  * A model that cannot write a post twice is recorded as a `failed` receipt, which moves the schedule
  * as a post does, so the same change is not retried every pass. A refused KEY records nothing and
  * stops the pass: no prompt fixes it, and a failed receipt would swallow the change it was for.
+ *
+ * A runner with no receipt yet and a `seed` starts from the seed's receipts (`readSeed`), kept as its
+ * own before the pass goes on, so a bot moved here carries on from where it was run before.
  */
 
 export interface PassDeps {
@@ -33,6 +36,8 @@ export interface PassDeps {
    * Optional. Code, a list of words, a classifier: the runner's rules, never the protocol's.
    */
   check?: (post: string) => string | null | Promise<string | null>;
+  /** Receipts to start from while the store holds none: another runner's, for this bot. Optional. */
+  seed?: () => Promise<Receipt[]>;
 }
 
 export type PassResult =
@@ -44,7 +49,11 @@ const RETRY_CHARS = 200;
 
 export async function runPass(config: RunnerConfig, deps: PassDeps): Promise<PassResult> {
   const read = await deps.source.read();
-  const receipts = await deps.store.receipts();
+  let receipts = await deps.store.receipts();
+  if (!receipts.length && deps.seed) {
+    receipts = await deps.seed();
+    for (const seeded of receipts) await deps.store.append(seeded);
+  }
   const last = receipts[receipts.length - 1] ?? null;
   const now = deps.now();
   const moment = nextMoment(read.mind.lines, lastRunOf(last), config.posts.everyHours * 3600, now);
@@ -68,7 +77,7 @@ export async function runPass(config: RunnerConfig, deps: PassDeps): Promise<Pas
     bot: deps.source.site,
     token: { collection: deps.source.collection, id: deps.source.token.toString() },
     chain: deps.source.chain,
-    id: String(receipts.length + 1),
+    id: nextId(receipts),
     kind: written.ok ? moment.kind : 'failed',
     body: written.ok ? written.post : null,
     failure: written.ok ? null : written.failure,
@@ -94,6 +103,13 @@ export async function runPass(config: RunnerConfig, deps: PassDeps): Promise<Pas
     await deps.store.delivered({ id: receipt.id, channel: channel.name, ...outcome, at: new Date().toISOString() });
   }
   return { kind: 'written', receipt, deliveries };
+}
+
+/** One more than the highest id kept, so an id never repeats one a seed brought in. */
+export function nextId(receipts: readonly Pick<Receipt, 'id'>[]): string {
+  let highest = 0n;
+  for (const r of receipts) if (/^\d{1,18}$/.test(r.id) && BigInt(r.id) > highest) highest = BigInt(r.id);
+  return (highest + 1n).toString();
 }
 
 type Written = { ok: true; post: string; model: string } | { ok: false; failure: string; model: string };

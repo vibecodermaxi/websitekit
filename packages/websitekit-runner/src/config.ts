@@ -7,6 +7,10 @@ import { MODEL_LISTS, type PricedProvider } from '@websitekit/sdk/agents';
  * file and parsed strictly, as a bot's spec is: an unknown field is refused, so a typo is an error
  * rather than a setting silently ignored.
  *
+ * **Or from `WEBSITEKIT_` environment variables** (`configFromEnv`), for a host where a file is
+ * awkward to put: the same settings, built into the same object and parsed by the same
+ * `parseConfig`, and an unknown `WEBSITEKIT_` variable refused as an unknown field is.
+ *
  * **Secrets are never in the file.** It names the environment variable that holds each one
  * (`keyEnv`, `tokenEnv`, `secretEnv`), so the file can be committed and shared.
  *
@@ -68,6 +72,11 @@ export interface RunnerConfig {
   channels: ChannelConfig[];
   /** Where receipts are kept. Relative to the config file. They are also the runner's memory. */
   state: string;
+  /**
+   * Receipts to start from while `state` holds none: an address answering this bot's earlier
+   * receipts as a JSON list, e.g. another runner's. Null starts from nothing. `readSeed`.
+   */
+  seed: string | null;
 }
 
 export const DEFAULT_GATEWAYS = ['https://gateway.pinata.cloud/ipfs/', 'https://ipfs.io/ipfs/', 'https://dweb.link/ipfs/'];
@@ -88,7 +97,7 @@ function unknownFields(o: Record<string, unknown>, known: string[], where: strin
 export function parseConfig(raw: unknown): Parsed {
   const problems: string[] = [];
   if (!isObject(raw)) return { ok: false, problems: ['the config must be a JSON object'] };
-  unknownFields(raw, ['bot', 'rpc', 'rpcEnv', 'ipfs', 'model', 'ceiling', 'posts', 'channels', 'state'], 'config', problems);
+  unknownFields(raw, ['bot', 'rpc', 'rpcEnv', 'ipfs', 'model', 'ceiling', 'posts', 'channels', 'state', 'seed'], 'config', problems);
 
   // The bot.
   const bot = isObject(raw.bot) ? raw.bot : {};
@@ -193,6 +202,8 @@ export function parseConfig(raw: unknown): Parsed {
 
   const state = raw.state === undefined ? './websitekit-run' : typeof raw.state === 'string' && raw.state.trim() ? raw.state : null;
   if (!state) problems.push('state must be a directory');
+  const seed = raw.seed === undefined ? null : typeof raw.seed === 'string' && /^https?:\/\//.test(raw.seed) ? raw.seed : null;
+  if (raw.seed !== undefined && !seed) problems.push('seed must be an http(s) address');
 
   if (problems.length || !ceiling || !state) return { ok: false, problems };
   return {
@@ -213,7 +224,145 @@ export function parseConfig(raw: unknown): Parsed {
       posts: { everyHours: everyHours as number, maxChars: maxChars as number, rules },
       channels,
       state,
+      seed,
     },
+  };
+}
+
+/**
+ * Each `WEBSITEKIT_` variable and the setting it is. A secret's variable is named in the config
+ * (`keyEnv`, `rpcEnv`, `tokenEnv`, `secretEnv`) as a file names its own, so it is read and hidden the
+ * same way; every other value is put into the config as it is.
+ */
+export const ENV_SETTINGS = {
+  WEBSITEKIT_CHAIN_ID: 'bot.chain',
+  WEBSITEKIT_BOT: 'bot.token or bot.site: a token number, or the lines’ address',
+  WEBSITEKIT_COLLECTION: 'bot.collection',
+  WEBSITEKIT_RPC: 'rpcEnv: the chain’s endpoint, kept secret',
+  WEBSITEKIT_IPFS: 'ipfs, comma-separated',
+  WEBSITEKIT_MODEL_ENDPOINT: 'model.endpoint',
+  WEBSITEKIT_MODEL_KEY: 'model.keyEnv: the model’s key; unset only for an endpoint that needs none',
+  WEBSITEKIT_MODEL_PROVIDER: 'model.provider',
+  WEBSITEKIT_MODEL: 'model.default',
+  WEBSITEKIT_MAX_TOKENS: 'model.maxTokens',
+  WEBSITEKIT_CEILING_USD: 'ceiling.usdPerPost, priced from model.provider’s list',
+  WEBSITEKIT_CEILING_MODELS: 'ceiling.models, comma-separated',
+  WEBSITEKIT_EVERY_HOURS: 'posts.everyHours',
+  WEBSITEKIT_MAX_CHARS: 'posts.maxChars',
+  WEBSITEKIT_RULES: 'posts.rules',
+  WEBSITEKIT_TELEGRAM_TOKEN: 'a telegram channel’s tokenEnv',
+  WEBSITEKIT_TELEGRAM_CHAT: 'a telegram channel’s chat',
+  WEBSITEKIT_WEBHOOK_URL: 'a webhook channel’s url',
+  WEBSITEKIT_WEBHOOK_SECRET: 'a webhook channel’s secretEnv',
+  WEBSITEKIT_STATE: 'state',
+  WEBSITEKIT_SEED: 'seed',
+} as const;
+
+/** The variable that says the config is in the environment: a runner with it set reads no file. */
+export const ENV_SWITCH = 'WEBSITEKIT_BOT';
+
+/** The config's path for each variable, so a problem names what the person set. */
+const VARIABLE_OF: Array<[RegExp, string]> = [
+  [/^bot\.chain\b/, 'WEBSITEKIT_CHAIN_ID'],
+  [/^bot\.(token|site)\b/, 'WEBSITEKIT_BOT'],
+  [/^bot\.collection\b/, 'WEBSITEKIT_COLLECTION'],
+  [/^ipfs\b/, 'WEBSITEKIT_IPFS'],
+  [/^model\.endpoint\b/, 'WEBSITEKIT_MODEL_ENDPOINT'],
+  [/^model\.provider\b/, 'WEBSITEKIT_MODEL_PROVIDER'],
+  [/^model\.default\b/, 'WEBSITEKIT_MODEL'],
+  [/^model\.maxTokens\b/, 'WEBSITEKIT_MAX_TOKENS'],
+  [/^ceiling\.usdPerPost\b/, 'WEBSITEKIT_CEILING_USD'],
+  [/^ceiling\.prices\b/, 'WEBSITEKIT_MODEL_PROVIDER'],
+  [/^ceiling\.models\b/, 'WEBSITEKIT_CEILING_MODELS'],
+  [/^posts\.everyHours\b/, 'WEBSITEKIT_EVERY_HOURS'],
+  [/^posts\.maxChars\b/, 'WEBSITEKIT_MAX_CHARS'],
+  [/^posts\.rules\b/, 'WEBSITEKIT_RULES'],
+  [/^state\b/, 'WEBSITEKIT_STATE'],
+  [/^seed\b/, 'WEBSITEKIT_SEED'],
+  [/^channels\[\d+\]\.chat\b/, 'WEBSITEKIT_TELEGRAM_CHAT'],
+  [/^channels\[\d+\]\.url\b/, 'WEBSITEKIT_WEBHOOK_URL'],
+];
+
+/** Other websitekit tools' variables (the SDK's scripts, the example site): not settings, not typos. */
+const NOT_RUNNER_SETTINGS = new Set(['WEBSITEKIT_FACTORY', 'WEBSITEKIT_DEMO_SITE']);
+
+/**
+ * The config from `WEBSITEKIT_` variables, parsed by `parseConfig`. Required as a file's are: the
+ * chain, the bot, the model's endpoint, provider and default, and a ceiling (`WEBSITEKIT_CEILING_USD`
+ * or `WEBSITEKIT_CEILING_MODELS`), which has no default here either. Posts always go to standard
+ * output too, which a host keeps as its log. An empty variable counts as unset.
+ */
+export function configFromEnv(env: Record<string, string | undefined>): Parsed {
+  const value = (name: keyof typeof ENV_SETTINGS) => {
+    const v = env[name]?.trim();
+    return v ? v : undefined;
+  };
+  const number = (name: keyof typeof ENV_SETTINGS) => {
+    const v = value(name);
+    return v === undefined ? undefined : /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : v;
+  };
+  const list = (name: keyof typeof ENV_SETTINGS) =>
+    value(name)
+      ?.split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+  const problems: string[] = [];
+  for (const name of Object.keys(env)) {
+    if (name.startsWith('WEBSITEKIT_') && !(name in ENV_SETTINGS) && !NOT_RUNNER_SETTINGS.has(name)) problems.push(`${name} is not a setting`);
+  }
+
+  const required: Array<keyof typeof ENV_SETTINGS> = ['WEBSITEKIT_CHAIN_ID', 'WEBSITEKIT_BOT', 'WEBSITEKIT_MODEL_ENDPOINT', 'WEBSITEKIT_MODEL_PROVIDER', 'WEBSITEKIT_MODEL'];
+  for (const name of required) if (!value(name)) problems.push(`${name} is required: ${ENV_SETTINGS[name]}`);
+  const usd = number('WEBSITEKIT_CEILING_USD');
+  const models = list('WEBSITEKIT_CEILING_MODELS');
+  if (usd === undefined && models === undefined) {
+    problems.push('WEBSITEKIT_CEILING_USD (or WEBSITEKIT_CEILING_MODELS) is required: it is what a brain seat may cost you');
+  }
+  if (usd !== undefined && models !== undefined) problems.push('give WEBSITEKIT_CEILING_USD or WEBSITEKIT_CEILING_MODELS, not both');
+  const telegram = [value('WEBSITEKIT_TELEGRAM_TOKEN'), value('WEBSITEKIT_TELEGRAM_CHAT')];
+  if (telegram.filter(Boolean).length === 1) problems.push('WEBSITEKIT_TELEGRAM_TOKEN and WEBSITEKIT_TELEGRAM_CHAT go together');
+  if (value('WEBSITEKIT_WEBHOOK_SECRET') && !value('WEBSITEKIT_WEBHOOK_URL')) problems.push('WEBSITEKIT_WEBHOOK_SECRET needs WEBSITEKIT_WEBHOOK_URL');
+  if (problems.length) return { ok: false, problems };
+
+  const bot = value('WEBSITEKIT_BOT')!;
+  const channels: unknown[] = [{ kind: 'stdout' }];
+  if (telegram[0]) channels.push({ kind: 'telegram', tokenEnv: 'WEBSITEKIT_TELEGRAM_TOKEN', chat: telegram[1] });
+  if (value('WEBSITEKIT_WEBHOOK_URL')) {
+    channels.push({ kind: 'webhook', url: value('WEBSITEKIT_WEBHOOK_URL'), ...(value('WEBSITEKIT_WEBHOOK_SECRET') ? { secretEnv: 'WEBSITEKIT_WEBHOOK_SECRET' } : {}) });
+  }
+  const raw = {
+    bot: {
+      chain: number('WEBSITEKIT_CHAIN_ID'),
+      ...(/^\d+$/.test(bot) ? { token: bot } : { site: bot }),
+      ...(value('WEBSITEKIT_COLLECTION') ? { collection: value('WEBSITEKIT_COLLECTION') } : {}),
+    },
+    ...(value('WEBSITEKIT_RPC') ? { rpcEnv: 'WEBSITEKIT_RPC' } : {}),
+    ...(list('WEBSITEKIT_IPFS') ? { ipfs: list('WEBSITEKIT_IPFS') } : {}),
+    model: {
+      endpoint: value('WEBSITEKIT_MODEL_ENDPOINT'),
+      ...(value('WEBSITEKIT_MODEL_KEY') ? { keyEnv: 'WEBSITEKIT_MODEL_KEY' } : {}),
+      provider: value('WEBSITEKIT_MODEL_PROVIDER'),
+      default: value('WEBSITEKIT_MODEL'),
+      ...(value('WEBSITEKIT_MAX_TOKENS') ? { maxTokens: number('WEBSITEKIT_MAX_TOKENS') } : {}),
+    },
+    ceiling: models ? { models } : { usdPerPost: usd, prices: value('WEBSITEKIT_MODEL_PROVIDER') },
+    posts: {
+      ...(value('WEBSITEKIT_EVERY_HOURS') ? { everyHours: number('WEBSITEKIT_EVERY_HOURS') } : {}),
+      ...(value('WEBSITEKIT_MAX_CHARS') ? { maxChars: number('WEBSITEKIT_MAX_CHARS') } : {}),
+      ...(value('WEBSITEKIT_RULES') ? { rules: value('WEBSITEKIT_RULES') } : {}),
+    },
+    channels,
+    ...(value('WEBSITEKIT_STATE') ? { state: value('WEBSITEKIT_STATE') } : {}),
+    ...(value('WEBSITEKIT_SEED') ? { seed: value('WEBSITEKIT_SEED') } : {}),
+  };
+  const parsed = parseConfig(raw);
+  if (parsed.ok) return parsed;
+  return {
+    ok: false,
+    problems: parsed.problems.map((problem) => {
+      const found = VARIABLE_OF.find(([path]) => path.test(problem));
+      return found ? `${found[1]}: ${problem}` : problem;
+    }),
   };
 }
 

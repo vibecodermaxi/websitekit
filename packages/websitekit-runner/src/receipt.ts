@@ -9,13 +9,17 @@ import type { MindLine, ModelRef, Moment } from '@websitekit/sdk/agents';
  * `token`, `block`, `spec`, `mindHash`, `mind` — so one checker reads both. What a runner adds is
  * after: the chain, which brain the seat chose and why it was refused, why an attempt failed.
  * Names no holder: a line is owned or rented, never by whom.
+ *
+ * **A receipt can come from another runner** (`seed` in the config, `readSeed`): a bot moved here
+ * carries on from where it was run before. Such a receipt may lack what that runner did not record;
+ * `brain` and `moment` are then null, never filled in.
  */
 export interface Receipt {
   /** The site the bot's lines are. */
   bot: Address;
   token: { collection: Address; id: string };
   chain: number;
-  /** The runner's own count, from 1. */
+  /** One more than the highest id before it, from 1: a number, as a string. */
   id: string;
   kind: 'scheduled' | 'reaction' | 'failed';
   /** The post; null when the attempt failed. */
@@ -23,12 +27,14 @@ export interface Receipt {
   failure: string | null;
   /** The model that answered, as its endpoint says. */
   model: string;
-  brain: { asked: string; chosen: ModelRef | null; refused: string | null };
+  /** Null on a receipt from a runner that did not record it. */
+  brain: { asked: string; chosen: ModelRef | null; refused: string | null } | null;
   /** The spec's IPFS address. */
   spec: string;
   block: string;
   mindHash: Hex;
-  moment: Moment;
+  /** Null on a receipt from a runner that did not record it. */
+  moment: Moment | null;
   at: string;
   /** The mind as read, most expensive first: brain and face included. */
   mind: Array<{ key: string; label: string; kind: string; words: string | null; source: 'chain' | 'default'; price: string; rented: boolean }>;

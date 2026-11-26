@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseConfig, redact, secretFrom, secretsOf } from './config';
+import { configFromEnv, parseConfig, redact, secretFrom, secretsOf } from './config';
 
 const BASE = {
   bot: { chain: 46630, token: '3' },
@@ -99,5 +99,119 @@ describe('redact and secretsOf', () => {
 
   it('refuses an endpoint given both ways', () => {
     expect(problems({ ...BASE, rpc: 'https://a.example', rpcEnv: 'RPC' }).join()).toMatch(/not both/);
+  });
+});
+
+describe('a seed', () => {
+  it('is an http(s) address, and none by default', () => {
+    expect(parseConfig(BASE).ok && (parseConfig(BASE) as { config: { seed: unknown } }).config.seed).toBeNull();
+    const parsed = parseConfig({ ...BASE, seed: 'https://example.org/v1/minds/0x1/outputs' });
+    expect(parsed.ok && parsed.config.seed).toBe('https://example.org/v1/minds/0x1/outputs');
+    expect(problems({ ...BASE, seed: 'file:///etc/passwd' }).join()).toMatch(/seed must be an http\(s\) address/);
+  });
+});
+
+describe('configFromEnv', () => {
+  const ENV = {
+    WEBSITEKIT_CHAIN_ID: '46630',
+    WEBSITEKIT_BOT: '3',
+    WEBSITEKIT_MODEL_ENDPOINT: 'https://openrouter.ai/api/v1',
+    WEBSITEKIT_MODEL_KEY: 'sk-1',
+    WEBSITEKIT_MODEL_PROVIDER: 'openrouter',
+    WEBSITEKIT_MODEL: 'small/model',
+    WEBSITEKIT_CEILING_USD: '0.01',
+  };
+  const envProblems = (env: Record<string, string | undefined>) => {
+    const parsed = configFromEnv(env);
+    return parsed.ok ? [] : parsed.problems;
+  };
+
+  it('builds the config a file with the same settings would', () => {
+    const fromFile = parseConfig({ ...BASE, model: { ...BASE.model, keyEnv: 'WEBSITEKIT_MODEL_KEY' } });
+    expect(configFromEnv(ENV)).toEqual(fromFile);
+  });
+
+  it('reads every optional setting into its place', () => {
+    const parsed = configFromEnv({
+      ...ENV,
+      WEBSITEKIT_BOT: `0x${'a'.repeat(40)}`,
+      WEBSITEKIT_COLLECTION: `0x${'b'.repeat(40)}`,
+      WEBSITEKIT_RPC: 'https://rpc.example/KEY',
+      WEBSITEKIT_IPFS: 'https://a.example/ipfs/, https://b.example/ipfs/',
+      WEBSITEKIT_MAX_TOKENS: '512',
+      WEBSITEKIT_EVERY_HOURS: '2.5',
+      WEBSITEKIT_MAX_CHARS: '140',
+      WEBSITEKIT_RULES: 'Lower case only.',
+      WEBSITEKIT_TELEGRAM_TOKEN: '9:tok',
+      WEBSITEKIT_TELEGRAM_CHAT: '@my_channel',
+      WEBSITEKIT_WEBHOOK_URL: 'https://hook.example/in',
+      WEBSITEKIT_WEBHOOK_SECRET: 'whsec',
+      WEBSITEKIT_STATE: '/data/state',
+      WEBSITEKIT_SEED: 'https://example.org/v1/minds/0x1/outputs',
+    });
+    if (!parsed.ok) throw new Error(parsed.problems.join());
+    expect(parsed.config).toMatchObject({
+      bot: { chain: 46630, token: null, site: `0x${'a'.repeat(40)}`, collection: `0x${'b'.repeat(40)}` },
+      rpc: null,
+      rpcEnv: 'WEBSITEKIT_RPC',
+      ipfs: ['https://a.example/ipfs/', 'https://b.example/ipfs/'],
+      model: { maxTokens: 512 },
+      posts: { everyHours: 2.5, maxChars: 140, rules: 'Lower case only.' },
+      channels: [
+        { kind: 'stdout' },
+        { kind: 'telegram', tokenEnv: 'WEBSITEKIT_TELEGRAM_TOKEN', chat: '@my_channel' },
+        { kind: 'webhook', url: 'https://hook.example/in', secretEnv: 'WEBSITEKIT_WEBHOOK_SECRET' },
+      ],
+      state: '/data/state',
+      seed: 'https://example.org/v1/minds/0x1/outputs',
+    });
+    // Every secret is named, so it is read and hidden as a file's are.
+    expect(secretsOf(parsed.config, { ...ENV, WEBSITEKIT_RPC: 'https://rpc.example/KEY', WEBSITEKIT_TELEGRAM_TOKEN: '9:tok', WEBSITEKIT_WEBHOOK_SECRET: 'whsec' }).sort()).toEqual(
+      ['9:tok', 'https://rpc.example/KEY', 'sk-1', 'whsec'],
+    );
+  });
+
+  it('has no ceiling by default here either', () => {
+    const { WEBSITEKIT_CEILING_USD: _, ...none } = ENV;
+    expect(envProblems(none).join()).toMatch(/WEBSITEKIT_CEILING_USD \(or WEBSITEKIT_CEILING_MODELS\) is required/);
+    expect(envProblems({ ...ENV, WEBSITEKIT_CEILING_MODELS: 'a/b' }).join()).toMatch(/not both/);
+    const listed = configFromEnv({ ...none, WEBSITEKIT_CEILING_MODELS: 'a/b, c/d' });
+    expect(listed.ok && listed.config.ceiling).toEqual({ models: ['a/b', 'c/d'] });
+    expect(configFromEnv({ ...ENV, WEBSITEKIT_CEILING_USD: '.005' }).ok).toBe(true);
+    expect(configFromEnv({ ...ENV, WEBSITEKIT_CEILING_USD: '0' }).ok).toBe(true);
+  });
+
+  it('names each required variable it misses, and counts an empty one as unset', () => {
+    const missing = envProblems({ WEBSITEKIT_BOT: '3', WEBSITEKIT_CHAIN_ID: ' ', WEBSITEKIT_CEILING_USD: '0.01' });
+    for (const name of ['WEBSITEKIT_CHAIN_ID', 'WEBSITEKIT_MODEL_ENDPOINT', 'WEBSITEKIT_MODEL_PROVIDER', 'WEBSITEKIT_MODEL']) {
+      expect(missing.some((p) => p.startsWith(`${name} is required`))).toBe(true);
+    }
+    expect(missing.some((p) => p.startsWith('WEBSITEKIT_BOT'))).toBe(false);
+  });
+
+  it('names the variable when its value is wrong', () => {
+    expect(envProblems({ ...ENV, WEBSITEKIT_CEILING_USD: '$0.01' })).toEqual(['WEBSITEKIT_CEILING_USD: ceiling.usdPerPost must be a number of dollars, 0 or more']);
+    expect(envProblems({ ...ENV, WEBSITEKIT_CHAIN_ID: 'robinhood' })[0]).toMatch(/^WEBSITEKIT_CHAIN_ID: /);
+    expect(envProblems({ ...ENV, WEBSITEKIT_BOT: 'my-bot' })[0]).toMatch(/^WEBSITEKIT_BOT: /);
+    expect(envProblems({ ...ENV, WEBSITEKIT_MODEL_PROVIDER: 'ollama' })[0]).toMatch(/^WEBSITEKIT_MODEL_PROVIDER: ceiling.prices must be one of/);
+    expect(envProblems({ ...ENV, WEBSITEKIT_TELEGRAM_TOKEN: '9:tok', WEBSITEKIT_TELEGRAM_CHAT: 'not a chat' })[0]).toMatch(/^WEBSITEKIT_TELEGRAM_CHAT: /);
+    expect(envProblems({ ...ENV, WEBSITEKIT_SEED: 'ftp://x' })[0]).toMatch(/^WEBSITEKIT_SEED: /);
+  });
+
+  it('refuses an unknown WEBSITEKIT_ variable, so a typo is never a setting ignored, and passes other tools’ own', () => {
+    expect(envProblems({ ...ENV, WEBSITEKIT_EVERY_HOUR: '2' })).toEqual(['WEBSITEKIT_EVERY_HOUR is not a setting']);
+    expect(configFromEnv({ ...ENV, WEBSITEKIT_FACTORY: '0x1', WEBSITEKIT_DEMO_SITE: '0x2', OTHER: 'x' }).ok).toBe(true);
+  });
+
+  it('takes a channel’s parts together or not at all', () => {
+    expect(envProblems({ ...ENV, WEBSITEKIT_TELEGRAM_TOKEN: '9:tok' }).join()).toMatch(/go together/);
+    expect(envProblems({ ...ENV, WEBSITEKIT_TELEGRAM_CHAT: '@my_channel' }).join()).toMatch(/go together/);
+    expect(envProblems({ ...ENV, WEBSITEKIT_WEBHOOK_SECRET: 'whsec' }).join()).toMatch(/needs WEBSITEKIT_WEBHOOK_URL/);
+  });
+
+  it('asks for no key for an endpoint that needs none', () => {
+    const { WEBSITEKIT_MODEL_KEY: _, ...keyless } = ENV;
+    const parsed = configFromEnv({ ...keyless, WEBSITEKIT_MODEL_ENDPOINT: 'http://localhost:11434/v1', WEBSITEKIT_CEILING_USD: undefined, WEBSITEKIT_CEILING_MODELS: 'llama3.2' });
+    expect(parsed.ok && parsed.config.model.keyEnv).toBeNull();
   });
 });
