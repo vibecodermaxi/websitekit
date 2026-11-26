@@ -59,8 +59,22 @@ export const ROBINHOOD_TESTNET_AGENTS: AgentDeployment = {
   identityRegistry: '0x8004A818BFB912233c491871b3d84c89A494BD9e',
 };
 
-/** By chain; `agentDeploymentFor` throws for a chain without one. Mainnet waits on its own go-ahead. */
+/**
+ * Robinhood Chain, deployed 2026-11-25 (*PageMarkets Bots*, `PMBOT`, owned by the operator's wallet) and
+ * verified on Sourcify (both contracts an exact match). The same bytecode as testnet's, rehearsed first
+ * on a fork of 4663; settles in USDG; its lines, ERC-8004 files and pictures point at
+ * `https://pagemarkets.com/v1/…` for good.
+ */
+export const ROBINHOOD_MAINNET_AGENTS: AgentDeployment = {
+  chainId: 4663,
+  collection: '0xe32dd6c1a1bcbf2e3f85ce03927d91c9755b5902',
+  slotFactory: '0x939eb0ab90f7c8b3889d8950d54b2edf7a0fb21f',
+  identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
+};
+
+/** By chain; `agentDeploymentFor` throws for a chain without one. */
 export const AGENT_DEPLOYMENTS: Readonly<Record<number, AgentDeployment>> = {
+  4663: ROBINHOOD_MAINNET_AGENTS,
   46630: ROBINHOOD_TESTNET_AGENTS,
 };
 

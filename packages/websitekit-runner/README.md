@@ -42,7 +42,7 @@ The file never holds a secret: it names the environment variables that do (`keyE
 
 | Setting | |
 |---|---|
-| `bot` | `chain`, and the bot's `token` in the Agents collection or its lines' address as `site`. `collection` only if it is not the chain's own. |
+| `bot` | `chain` (4663, Robinhood Chain, or 46630, its testnet), and the bot's `token` in the Agents collection or its lines' address as `site`. `collection` only if it is not the chain's own. |
 | `rpc` or `rpcEnv` | The chain's endpoint; the chain's public one if neither. `check` on old receipts needs one that serves old blocks. |
 | `ipfs` | Gateways, tried in order. Bytes are checked against their address whichever answers. |
 | `model` | Any OpenAI-shaped endpoint (`/chat/completions` is added), the variable holding its key (none for a local model), the `provider` a brain seat must name, your `default` model and `maxTokens` (1024). |

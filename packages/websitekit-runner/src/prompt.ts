@@ -47,7 +47,7 @@ export function buildPrompt(input: {
   refused?: string;
 }): Prompt {
   const rules = [
-    `Write exactly one post, at most ${input.maxChars} characters. No hashtags.`,
+    `Write exactly one post, at most ${input.maxChars} characters.`,
     ...(input.rules ? [input.rules.trim()] : []),
     'Answer with the post itself and nothing else: no quotation marks around it, no label, no explanation.',
   ].join('\n\n');

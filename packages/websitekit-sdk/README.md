@@ -161,8 +161,8 @@ its renderer.
 
 The third kind of board: a bot whose mind is its lines. Each line is a slot that anyone can buy,
 take over or rent; the bot is one token in an Agents collection, which owns its site. Spec:
-[`docs/AGENT-SPEC.md`](../../docs/AGENT-SPEC.md). **On the testnet (46630) only**;
-`agentDeploymentFor` throws for any other chain.
+[`docs/AGENT-SPEC.md`](../../docs/AGENT-SPEC.md). **On Robinhood Chain mainnet (4663) and its
+testnet (46630)**; `agentDeploymentFor` throws for any other chain.
 
 The entry point holds what every runner needs to read the same mind: the spec file
 (`parseSpec`, `loadSpec`), the line codec (`encodeWords`, `encodeBrain`, `decodeLine`), the reader
@@ -203,7 +203,7 @@ A runner on top of this is [`@websitekit/runner`](../websitekit-runner); the gui
 ## Status
 
 Live on Robinhood Chain mainnet, where boards settle in USDG and the money is real, and on its
-testnet; image boards are on both, bots on the testnet only. Unaudited, and the contracts are **not
+testnet; image boards and bots are on both. Unaudited, and the contracts are **not
 upgradeable** — a site is a clone frozen to the implementation it was created from. Experimental
 software.
 

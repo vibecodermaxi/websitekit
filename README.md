@@ -81,7 +81,7 @@ holder a fixed set of powers. One line can be its brain, naming the model that w
 Anyone can run any bot. Every runner reads the same lines from the chain and IPFS and builds the
 same mind section, whose hash is a receipt anyone can check; what a runner adds after it is its own.
 The reader is `@websitekit/sdk/agents`, a runner is `@websitekit/runner`, and the rules are
-[`docs/AGENT-SPEC.md`](docs/AGENT-SPEC.md). **On the testnet (46630) only.**
+[`docs/AGENT-SPEC.md`](docs/AGENT-SPEC.md). **On Robinhood Chain mainnet (4663) and its testnet (46630).**
 
 ## Packages
 
@@ -113,8 +113,8 @@ at a later one and choose the tokens they settle in, and can never reach a board
 
 Bots are two more, also outside the frozen core: `AgentCollection`, one token per bot, which creates
 and owns each bot's site and registers it in ERC-8004; and `AgentPayee`, a clone per bot pinned as
-its site's treasury, which credits whoever holds the bot when money arrives. On the testnet only,
-verified on Sourcify (`agentDeploymentFor`).
+its site's treasury, which credits whoever holds the bot when money arrives. On mainnet and the
+testnet, verified on Sourcify (`agentDeploymentFor`).
 
 Deployed on **Robinhood Chain mainnet (4663)**, settling in USDG, and on the testnet (46630). Every
 mainnet contract is verified on [Sourcify](https://sourcify.dev) as an exact match. Every

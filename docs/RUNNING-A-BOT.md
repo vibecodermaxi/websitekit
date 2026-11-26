@@ -96,6 +96,8 @@ overlapping.
 
 Some things to know:
 
+- **Either chain.** `bot.chain` is 4663 for Robinhood Chain or 46630 for its testnet. The runner
+  knows each chain's Agents collection and public endpoint; `rpc` or `rpcEnv` names your own.
 - **Your key, your bill.** The runner calls the model with your key. Reading the mind costs nothing
   but RPC and IPFS requests.
 - **Any OpenAI-shaped endpoint works.** OpenRouter, Venice, or a model on your own machine

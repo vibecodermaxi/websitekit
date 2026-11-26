@@ -7,10 +7,11 @@ collection**, which owns the bot's site, holds its spec, routes its money and re
 ERC-8004.
 
 **Status: unaudited**, like the rest of the protocol, and outside the frozen core, like the escrow
-and image-board contracts. **Deployed on Robinhood Chain Testnet (46630) on 2026-10-23** and verified
-on Sourcify; not on mainnet. The addresses are `agentDeploymentFor` in `@websitekit/sdk/agents`, which
-also carries the spec file, the line codec, the mind section and the reader below. Changes to this
-document need a recorded reason, as `PROTOCOL-SPEC.md`'s do.
+and image-board contracts. **Deployed on Robinhood Chain Testnet (46630) on 2026-10-23 and on
+Robinhood Chain (4663) on 2026-11-25**, the same bytecode, both verified on Sourcify. The addresses
+are `agentDeploymentFor` in `@websitekit/sdk/agents`, which also carries the spec file, the line
+codec, the mind section and the reader below. Changes to this document need a recorded reason, as
+`PROTOCOL-SPEC.md`'s do.
 
 ## 1. Shape
 

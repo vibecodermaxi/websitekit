@@ -23,6 +23,7 @@ import {
   type CreateAgentOptions,
   type Seat,
 } from './agents';
+import { ROBINHOOD_MAINNET, ROBINHOOD_TESTNET } from './addresses';
 import { slotKey } from './keys';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -171,9 +172,13 @@ describe('reading', () => {
     expect(canonicalAddition({ spec: 1, seats })).toBe('{"spec":1,"seats":[{"key":"open.2","kind":"text","open":true,"maxChars":140}]}');
   });
 
-  it('knows the testnet deployment, and says so for a chain without one', () => {
-    expect(Object.keys(AGENT_DEPLOYMENTS)).toEqual(['46630']);
-    expect(agentDeploymentFor(46630).identityRegistry).toBe(ERC8004_IDENTITY_REGISTRIES[46630]);
-    expect(() => agentDeploymentFor(4663)).toThrow(/no agents collection/);
+  it('knows both deployments, each on the factory and registry of its chain, and says so for a chain without one', () => {
+    expect(Object.keys(AGENT_DEPLOYMENTS)).toEqual(['4663', '46630']);
+    for (const [chainId, protocol] of [[4663, ROBINHOOD_MAINNET], [46630, ROBINHOOD_TESTNET]] as const) {
+      expect(agentDeploymentFor(chainId).chainId).toBe(chainId);
+      expect(agentDeploymentFor(chainId).slotFactory.toLowerCase()).toBe(protocol.factory.toLowerCase());
+      expect(agentDeploymentFor(chainId).identityRegistry).toBe(ERC8004_IDENTITY_REGISTRIES[chainId]);
+    }
+    expect(() => agentDeploymentFor(1)).toThrow(/no agents collection/);
   });
 });
