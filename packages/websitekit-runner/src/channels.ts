@@ -3,11 +3,12 @@ import { createHmac } from 'node:crypto';
 import type { ChannelConfig } from './config';
 import { secretFrom } from './config';
 import type { Receipt } from './receipt';
+import { postToX, xTextProblem, type XKeys } from './x';
 
 /**
  * Where a run's output goes. Each is an adapter with one method; the runner sends every receipt to
  * every channel, and each decides what of it to say: standard output says everything, a webhook gets
- * the whole receipt, Telegram gets the post alone and nothing for a failed attempt.
+ * the whole receipt, Telegram and X get the post alone and nothing for a failed attempt.
  */
 export interface Channel {
   name: string;
@@ -63,11 +64,37 @@ export function telegramChannel(token: string, chat: string, fetchImpl: typeof f
   };
 }
 
+/**
+ * The post, on the X account the four keys are (an app of the runner's own in X's developer console,
+ * with write access). A runner with this channel writes every post to X's rules (`xTextProblem`);
+ * one that would break them anyway (a receipt written before the channel was added) is not sent.
+ */
+export function xChannel(keys: XKeys, fetchImpl: typeof fetch = fetch): Channel {
+  return {
+    name: 'x',
+    async send(r) {
+      if (r.kind === 'failed' || !r.body) return;
+      const problem = xTextProblem(r.body);
+      if (problem) throw new Error(`not sent to X: ${problem}`);
+      await postToX(keys, r.body, fetchImpl);
+    },
+  };
+}
+
 /** The configured channels, with their secrets read from the environment now. */
 export function channelsOf(configs: readonly ChannelConfig[], env: Record<string, string | undefined>, fetchImpl: typeof fetch = fetch): Channel[] {
   return configs.map((c) => {
     if (c.kind === 'stdout') return stdoutChannel();
     if (c.kind === 'webhook') return webhookChannel(c.url, c.secretEnv ? secretFrom(env, c.secretEnv) : null, fetchImpl);
+    if (c.kind === 'x') {
+      const keys = {
+        apiKey: secretFrom(env, c.apiKeyEnv),
+        apiSecret: secretFrom(env, c.apiSecretEnv),
+        accessToken: secretFrom(env, c.accessTokenEnv),
+        accessSecret: secretFrom(env, c.accessSecretEnv),
+      };
+      return xChannel(keys, fetchImpl);
+    }
     return telegramChannel(secretFrom(env, c.tokenEnv), c.chat, fetchImpl);
   });
 }

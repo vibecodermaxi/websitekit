@@ -1,5 +1,7 @@
 import { attr, escapeForPrompt, type Moment } from '@websitekit/sdk/agents';
 
+import { X_RULE } from './x';
+
 /**
  * This runner's prompt around a bot's mind. The mind section is the protocol's and comes first,
  * unchanged, so its hash is what anyone can rebuild; everything here comes after it and is this
@@ -42,12 +44,14 @@ export function buildPrompt(input: {
   moment: Moment;
   now: Date;
   maxChars: number;
+  /** Whether the post goes out on X (`postsToX`), so the model is told X's rules. */
+  x: boolean;
   rules: string | null;
   /** Why the previous attempt was refused, on a retry. */
   refused?: string;
 }): Prompt {
   const rules = [
-    `Write exactly one post, at most ${input.maxChars} characters.`,
+    `Write exactly one post, at most ${input.maxChars} characters.${input.x ? ` ${X_RULE}` : ''}`,
     ...(input.rules ? [input.rules.trim()] : []),
     'Answer with the post itself and nothing else: no quotation marks around it, no label, no explanation.',
   ].join('\n\n');

@@ -9,11 +9,12 @@
  *
  * The command is `websitekit-run`; everything it does is here as a library too.
  */
-export { configFromEnv, parseConfig, secretFrom, DEFAULT_GATEWAYS, ENV_SETTINGS, ENV_SWITCH, type Ceiling, type ChannelConfig, type RunnerConfig } from './config';
+export { configFromEnv, parseConfig, postsToX, secretFrom, DEFAULT_GATEWAYS, ENV_SETTINGS, ENV_SWITCH, type Ceiling, type ChannelConfig, type RunnerConfig } from './config';
 export { brainRefusal, chooseBrain, type BrainChoice, type BrainTerms } from './brain';
 export { buildPrompt, postFrom, RECENT_POSTS, type Prompt } from './prompt';
 export { chat, KeyRefused, type ChatAnswer, type ChatCall } from './model';
-export { channelsOf, stdoutChannel, telegramChannel, webhookChannel, type Channel } from './channels';
+export { channelsOf, stdoutChannel, telegramChannel, webhookChannel, xChannel, type Channel } from './channels';
+export { postToX, xLength, xTextProblem, X_MAX, X_RULE, type XKeys } from './x';
 export { fileStore, recentPosts, withLock, type Store } from './store';
 export { lastRunOf, mindOf, type Receipt } from './receipt';
 export { clientFor, ipfsFetcher, openBot, type BotRef, type BotSource, type MindRead } from './source';

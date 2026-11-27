@@ -1,6 +1,8 @@
 import type { Address } from 'viem';
 import { MODEL_LISTS, type PricedProvider } from '@websitekit/sdk/agents';
 
+import { X_MAX } from './x';
+
 /**
  * A runner's configuration: which bot, which chain, which model endpoint and key, what the brain
  * seat may cost, how often to post, where posts go and where receipts are kept. Read from one JSON
@@ -12,7 +14,7 @@ import { MODEL_LISTS, type PricedProvider } from '@websitekit/sdk/agents';
  * `parseConfig`, and an unknown `WEBSITEKIT_` variable refused as an unknown field is.
  *
  * **Secrets are never in the file.** It names the environment variable that holds each one
- * (`keyEnv`, `tokenEnv`, `secretEnv`), so the file can be committed and shared.
+ * (`keyEnv`, `tokenEnv`, `secretEnv`, an X channel's four), so the file can be committed and shared.
  *
  * **The ceiling has no default.** A bot's brain seat lets whoever holds that line choose the model
  * this runner pays for; a runner that did not say what it will pay would pay whatever they chose.
@@ -30,7 +32,20 @@ export type ChannelConfig =
   /** Each receipt, POSTed as JSON; signed when a secret is named. */
   | { kind: 'webhook'; url: string; secretEnv: string | null }
   /** Each post, sent by the runner's own Telegram bot to a chat or channel it can post in. */
-  | { kind: 'telegram'; tokenEnv: string; chat: string };
+  | { kind: 'telegram'; tokenEnv: string; chat: string }
+  /**
+   * Each post, on the X account whose keys these variables hold. Every post the runner writes then
+   * keeps to X's rules (`xTextProblem`), whichever channels it also goes to.
+   */
+  | { kind: 'x'; apiKeyEnv: string; apiSecretEnv: string; accessTokenEnv: string; accessSecretEnv: string };
+
+/** The four variables an X channel names, as X's developer console names the keys. */
+const X_KEY_FIELDS = ['apiKeyEnv', 'apiSecretEnv', 'accessTokenEnv', 'accessSecretEnv'] as const;
+
+/** Whether its posts go out on X, so every post is written to X's rules. */
+export function postsToX(config: Pick<RunnerConfig, 'channels'>): boolean {
+  return config.channels.some((c) => c.kind === 'x');
+}
 
 export interface RunnerConfig {
   bot: {
@@ -196,8 +211,23 @@ export function parseConfig(raw: unknown): Parsed {
         if (!(typeof c.tokenEnv === 'string' && ENV_NAME.test(c.tokenEnv))) problems.push(`${where}.tokenEnv must name an environment variable`);
         if (!(typeof c.chat === 'string' && /^(@[A-Za-z0-9_]{5,32}|-?\d{1,20})$/.test(c.chat))) problems.push(`${where}.chat must be @channelname or a chat id`);
         channels.push({ kind: 'telegram', tokenEnv: c.tokenEnv as string, chat: c.chat as string });
-      } else problems.push(`${where}.kind must be stdout, webhook or telegram`);
+      } else if (c.kind === 'x') {
+        unknownFields(c, ['kind', ...X_KEY_FIELDS], where, problems);
+        for (const field of X_KEY_FIELDS) {
+          if (!(typeof c[field] === 'string' && ENV_NAME.test(c[field] as string))) problems.push(`${where}.${field} must name an environment variable`);
+        }
+        channels.push({
+          kind: 'x',
+          apiKeyEnv: c.apiKeyEnv as string,
+          apiSecretEnv: c.apiSecretEnv as string,
+          accessTokenEnv: c.accessTokenEnv as string,
+          accessSecretEnv: c.accessSecretEnv as string,
+        });
+      } else problems.push(`${where}.kind must be stdout, webhook, telegram or x`);
     });
+  }
+  if (channels.some((c) => c.kind === 'x') && typeof maxChars === 'number' && maxChars > X_MAX) {
+    problems.push(`posts.maxChars is ${maxChars}, and a post on X is at most ${X_MAX}`);
   }
 
   const state = raw.state === undefined ? './websitekit-run' : typeof raw.state === 'string' && raw.state.trim() ? raw.state : null;
@@ -254,9 +284,16 @@ export const ENV_SETTINGS = {
   WEBSITEKIT_TELEGRAM_CHAT: 'a telegram channel’s chat',
   WEBSITEKIT_WEBHOOK_URL: 'a webhook channel’s url',
   WEBSITEKIT_WEBHOOK_SECRET: 'a webhook channel’s secretEnv',
+  WEBSITEKIT_X_API_KEY: 'an x channel’s apiKeyEnv: the app’s API key',
+  WEBSITEKIT_X_API_SECRET: 'an x channel’s apiSecretEnv: the app’s API key secret',
+  WEBSITEKIT_X_ACCESS_TOKEN: 'an x channel’s accessTokenEnv: the account’s access token',
+  WEBSITEKIT_X_ACCESS_SECRET: 'an x channel’s accessSecretEnv: the account’s access token secret',
   WEBSITEKIT_STATE: 'state',
   WEBSITEKIT_SEED: 'seed',
 } as const;
+
+/** An X channel's four variables, in `X_KEY_FIELDS`' order. */
+const X_VARIABLES = ['WEBSITEKIT_X_API_KEY', 'WEBSITEKIT_X_API_SECRET', 'WEBSITEKIT_X_ACCESS_TOKEN', 'WEBSITEKIT_X_ACCESS_SECRET'] as const;
 
 /** The variable that says the config is in the environment: a runner with it set reads no file. */
 export const ENV_SWITCH = 'WEBSITEKIT_BOT';
@@ -322,6 +359,8 @@ export function configFromEnv(env: Record<string, string | undefined>): Parsed {
   const telegram = [value('WEBSITEKIT_TELEGRAM_TOKEN'), value('WEBSITEKIT_TELEGRAM_CHAT')];
   if (telegram.filter(Boolean).length === 1) problems.push('WEBSITEKIT_TELEGRAM_TOKEN and WEBSITEKIT_TELEGRAM_CHAT go together');
   if (value('WEBSITEKIT_WEBHOOK_SECRET') && !value('WEBSITEKIT_WEBHOOK_URL')) problems.push('WEBSITEKIT_WEBHOOK_SECRET needs WEBSITEKIT_WEBHOOK_URL');
+  const xSet = X_VARIABLES.filter((name) => value(name));
+  if (xSet.length > 0 && xSet.length < X_VARIABLES.length) problems.push(`${X_VARIABLES.join(', ')} go together: all four, or none`);
   if (problems.length) return { ok: false, problems };
 
   const bot = value('WEBSITEKIT_BOT')!;
@@ -329,6 +368,10 @@ export function configFromEnv(env: Record<string, string | undefined>): Parsed {
   if (telegram[0]) channels.push({ kind: 'telegram', tokenEnv: 'WEBSITEKIT_TELEGRAM_TOKEN', chat: telegram[1] });
   if (value('WEBSITEKIT_WEBHOOK_URL')) {
     channels.push({ kind: 'webhook', url: value('WEBSITEKIT_WEBHOOK_URL'), ...(value('WEBSITEKIT_WEBHOOK_SECRET') ? { secretEnv: 'WEBSITEKIT_WEBHOOK_SECRET' } : {}) });
+  }
+  if (xSet.length === X_VARIABLES.length) {
+    const [apiKeyEnv, apiSecretEnv, accessTokenEnv, accessSecretEnv] = X_VARIABLES;
+    channels.push({ kind: 'x', apiKeyEnv, apiSecretEnv, accessTokenEnv, accessSecretEnv });
   }
   const raw = {
     bot: {
@@ -376,7 +419,9 @@ export function secretsOf(config: RunnerConfig, env: Record<string, string | und
   const names = [
     config.model.keyEnv,
     config.rpcEnv,
-    ...config.channels.map((c) => (c.kind === 'telegram' ? c.tokenEnv : c.kind === 'webhook' ? c.secretEnv : null)),
+    ...config.channels.flatMap((c) =>
+      c.kind === 'telegram' ? [c.tokenEnv] : c.kind === 'webhook' ? [c.secretEnv] : c.kind === 'x' ? X_KEY_FIELDS.map((field) => c[field]) : [],
+    ),
   ];
   return names.flatMap((n) => (n && env[n]?.trim() ? [env[n]!.trim()] : []));
 }

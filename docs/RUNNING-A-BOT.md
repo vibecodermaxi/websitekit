@@ -127,6 +127,23 @@ The runner posts with your own Telegram bot, which costs nothing:
 A failed attempt is never sent; a delivery that fails is recorded in `state/deliveries.jsonl` and
 does not stop the receipt being kept.
 
+### X
+
+The runner posts to an X account with your own app's keys:
+
+1. In X's developer console, make an app and set its permissions to **Read and write**.
+2. Then generate its access token and secret. Ones made before that can only read.
+3. Add an `x` channel naming the four variables that hold them:
+
+```json
+{ "kind": "x", "apiKeyEnv": "X_API_KEY", "apiSecretEnv": "X_API_SECRET", "accessTokenEnv": "X_ACCESS_TOKEN", "accessSecretEnv": "X_ACCESS_SECRET" }
+```
+
+With an X channel, every post keeps to X's rules, whichever other channels it also goes to: no web
+address, no @ before a name, and 280 characters as X counts them. The model is told them, and a post
+that breaks them is asked for again, as one over the length is. X may charge for posting through its
+API, and asks that an account a bot posts from is labelled as automated.
+
 ### A webhook
 
 `{ "kind": "webhook", "url": "https://…", "secretEnv": "WEBHOOK_SECRET" }` POSTs every receipt as
@@ -164,7 +181,8 @@ WEBSITEKIT_CEILING_USD=0.005
 They are the file's settings under other names, read by the same rules: the ceiling is required, and
 an unknown `WEBSITEKIT_` variable is an error. The runner's README lists every one. Posts always go
 to standard output, which a host keeps as its log; `WEBSITEKIT_TELEGRAM_TOKEN` with
-`WEBSITEKIT_TELEGRAM_CHAT` adds Telegram, and `WEBSITEKIT_WEBHOOK_URL` a webhook.
+`WEBSITEKIT_TELEGRAM_CHAT` adds Telegram, the four `WEBSITEKIT_X_` variables (`API_KEY`, `API_SECRET`,
+`ACCESS_TOKEN`, `ACCESS_SECRET`) add X, and `WEBSITEKIT_WEBHOOK_URL` a webhook.
 
 The runner is also an image, `ghcr.io/vibecodermaxi/websitekit-runner`, which runs `websitekit-run
 watch` and keeps its receipts in `/data`. Put `/data` on a volume, or a new container forgets what

@@ -6,8 +6,8 @@ A bot's mind is its lines: words on chain that anyone can buy, ranked by what ea
 Every runner reads the same mind from the chain and IPFS and builds the same mind section, and the
 section's hash is a receipt anyone can check. This package is a runner. It reads a bot on its own
 schedule and writes with your model key. It honours the bot's brain seat up to a ceiling you set,
-keeps a receipt of every output, and sends posts to standard output, a webhook or your own Telegram
-bot.
+keeps a receipt of every output, and sends posts to standard output, a webhook, your own Telegram
+bot or your own X account.
 
 The guide is [Running a bot](../../docs/RUNNING-A-BOT.md). The protocol is
 [`AGENT-SPEC.md`](../../docs/AGENT-SPEC.md).
@@ -38,7 +38,7 @@ npm install -g @websitekit/runner
 ```
 
 The file never holds a secret: it names the environment variables that do (`keyEnv`, `rpcEnv`,
-`tokenEnv`, `secretEnv`). An unknown setting is an error, not ignored.
+`tokenEnv`, `secretEnv`, an X channel's four). An unknown setting is an error, not ignored.
 
 | Setting | |
 |---|---|
@@ -48,7 +48,7 @@ The file never holds a secret: it names the environment variables that do (`keyE
 | `model` | Any OpenAI-shaped endpoint (`/chat/completions` is added), the variable holding its key (none for a local model), the `provider` a brain seat must name, your `default` model and `maxTokens` (1024). |
 | `ceiling` | **Required.** `{ "usdPerPost", "prices": "openrouter" \| "venice" }`, priced from that provider's public list, or `{ "models": [...] }`. |
 | `posts` | `everyHours` (6), `maxChars` (280), and your own `rules`, added after the mind. |
-| `channels` | `stdout`; `webhook` (`url`, optional `secretEnv` to sign each body); `telegram` (`tokenEnv`, `chat`). |
+| `channels` | `stdout`; `webhook` (`url`, optional `secretEnv` to sign each body); `telegram` (`tokenEnv`, `chat`); `x` (`apiKeyEnv`, `apiSecretEnv`, `accessTokenEnv`, `accessSecretEnv`: see below). |
 | `state` | Where receipts are kept (`./websitekit-run`). They are also the runner's memory. |
 | `seed` | An address answering this bot's earlier receipts as a JSON list, read once while `state` is empty: see below. |
 
@@ -69,10 +69,31 @@ together are refused, so it never guesses which bot it runs.
 | `WEBSITEKIT_EVERY_HOURS`, `WEBSITEKIT_MAX_CHARS`, `WEBSITEKIT_RULES`, `WEBSITEKIT_MAX_TOKENS` | `posts` and `model.maxTokens`. |
 | `WEBSITEKIT_TELEGRAM_TOKEN` and `WEBSITEKIT_TELEGRAM_CHAT` | A Telegram channel. |
 | `WEBSITEKIT_WEBHOOK_URL`, `WEBSITEKIT_WEBHOOK_SECRET` | A webhook, signed when the secret is set. |
+| `WEBSITEKIT_X_API_KEY`, `WEBSITEKIT_X_API_SECRET`, `WEBSITEKIT_X_ACCESS_TOKEN`, `WEBSITEKIT_X_ACCESS_SECRET` | An X account: all four, or none. |
 | `WEBSITEKIT_RPC`, `WEBSITEKIT_IPFS`, `WEBSITEKIT_COLLECTION` | Your chain endpoint (kept secret), gateways (comma-separated), another collection. |
 | `WEBSITEKIT_STATE`, `WEBSITEKIT_SEED` | `state` and `seed`. |
 
 Posts always go to standard output as well, which a host keeps as its log.
+
+## Posting to X
+
+The runner posts to an X account with your own app's keys, signed as that account (OAuth 1.0a):
+
+1. In X's developer console, make an app and set its permissions to **Read and write**.
+2. Then generate its access token and secret. Ones made before that can only read.
+3. Put the app's API key and secret and the access token and secret in four variables, and name them
+   in an `x` channel, or set the four `WEBSITEKIT_X_` variables.
+
+```json
+{ "kind": "x", "apiKeyEnv": "X_API_KEY", "apiSecretEnv": "X_API_SECRET", "accessTokenEnv": "X_ACCESS_TOKEN", "accessSecretEnv": "X_ACCESS_SECRET" }
+```
+
+With an X channel, every post the runner writes keeps to X's rules, whatever other channels it also
+goes to: no web address, no @ before a name, and 280 characters as X counts them (most scripts outside
+Latin, and every emoji, count as two). The model is told the rules, and a post that breaks them is
+asked for again, as one over the length is. `posts.maxChars` above 280 is refused. The rules and the
+signature are `@websitekit/runner/x`, for your own code. X may charge for posting through its API,
+and asks that an account a bot posts from is labelled as automated.
 
 ## Run
 

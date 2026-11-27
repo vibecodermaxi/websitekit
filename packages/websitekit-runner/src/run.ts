@@ -2,17 +2,21 @@ import { nextMoment, promptTokensOf, type ModelPrices, type Moment } from '@webs
 
 import { chooseBrain, type BrainChoice } from './brain';
 import type { Channel } from './channels';
-import type { RunnerConfig } from './config';
+import { postsToX, type RunnerConfig } from './config';
 import { KeyRefused, type ChatAnswer } from './model';
 import { buildPrompt, postFrom, RECENT_POSTS } from './prompt';
 import { lastRunOf, mindOf, type Receipt } from './receipt';
 import type { BotSource } from './source';
 import { recentPosts, type Store } from './store';
+import { xTextProblem } from './x';
 
 /**
  * One pass of the runner: read the mind at the head, decide whether a post is due (the SDK's
  * `nextMoment`, the rule every runner shares), choose the brain under the ceiling, write,
  * keep the receipt, then send it to every channel.
+ *
+ * A runner with an X channel writes every post to X's rules (`xTextProblem`): the model is told them,
+ * and a post that breaks them is refused and asked for again, as one over the length is.
  *
  * A model that cannot write a post twice is recorded as a `failed` receipt, which moves the schedule
  * as a post does, so the same change is not retried every pass. A refused KEY records nothing and
@@ -61,7 +65,7 @@ export async function runPass(config: RunnerConfig, deps: PassDeps): Promise<Pas
 
   const recent = recentPosts(receipts, RECENT_POSTS);
   const promptOf = (refused?: string) =>
-    buildPrompt({ section: read.section, recent, moment, now, maxChars: config.posts.maxChars, rules: config.posts.rules, refused });
+    buildPrompt({ section: read.section, recent, moment, now, maxChars: config.posts.maxChars, x: postsToX(config), rules: config.posts.rules, refused });
   const first = promptOf();
   const brain = chooseBrain(read.mind.lines, {
     provider: config.model.provider,
@@ -140,7 +144,7 @@ async function write(
       ? 'it wrote nothing'
       : post.length > config.posts.maxChars
         ? `it was ${post.length} characters, over ${config.posts.maxChars}`
-        : ((await deps.check?.(post)) ?? null);
+        : ((postsToX(config) ? xTextProblem(post) : null) ?? (await deps.check?.(post)) ?? null);
     if (!problem) return { ok: true, post, model };
     failure = problem;
     prompt = promptOf(problem);

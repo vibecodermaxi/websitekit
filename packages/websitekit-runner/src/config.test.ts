@@ -69,7 +69,7 @@ describe('parseConfig', () => {
       { kind: 'webhook', url: 'https://example.org/hook', secretEnv: 'HOOK_SECRET' },
       { kind: 'telegram', tokenEnv: 'TG_TOKEN', chat: '@my_channel' },
     ]);
-    expect(problems({ ...BASE, channels: [{ kind: 'carrier-pigeon' }] }).join()).toMatch(/stdout, webhook or telegram/);
+    expect(problems({ ...BASE, channels: [{ kind: 'carrier-pigeon' }] }).join()).toMatch(/stdout, webhook, telegram or x/);
     expect(problems({ ...BASE, channels: [{ kind: 'telegram', token: '123:abc', chat: '@x_channel' }] }).join()).toMatch(/channels\[0\].token is not a setting/);
   });
 });
@@ -78,6 +78,30 @@ describe('secretFrom', () => {
   it('reads a named variable, and names only the variable when it is missing', () => {
     expect(secretFrom({ A: ' value ' }, 'A')).toBe('value');
     expect(() => secretFrom({}, 'OPENROUTER_API_KEY')).toThrow('OPENROUTER_API_KEY is not set');
+  });
+});
+
+describe('an X channel', () => {
+  const X = { kind: 'x', apiKeyEnv: 'X_KEY', apiSecretEnv: 'X_SECRET', accessTokenEnv: 'X_TOKEN', accessSecretEnv: 'X_TOKEN_SECRET' };
+
+  it('names four variables and never a key', () => {
+    const parsed = parseConfig({ ...BASE, channels: [X] });
+    expect(parsed.ok && parsed.config.channels).toEqual([X]);
+    expect(problems({ ...BASE, channels: [{ ...X, accessSecretEnv: undefined }] }).join()).toMatch(/channels\[0\]\.accessSecretEnv must name an environment variable/);
+    expect(problems({ ...BASE, channels: [{ ...X, apiKey: 'abc' }] }).join()).toMatch(/channels\[0\]\.apiKey is not a setting/);
+  });
+
+  it('refuses a post longer than X takes, and takes X’s own length', () => {
+    expect(problems({ ...BASE, posts: { maxChars: 281 }, channels: [X] })).toEqual(['posts.maxChars is 281, and a post on X is at most 280']);
+    expect(parseConfig({ ...BASE, posts: { maxChars: 280 }, channels: [X] }).ok).toBe(true);
+    expect(parseConfig({ ...BASE, posts: { maxChars: 281 }, channels: [{ kind: 'stdout' }] }).ok).toBe(true);
+  });
+
+  it('hides all four keys wherever they appear', () => {
+    const parsed = parseConfig({ ...BASE, channels: [X] });
+    if (!parsed.ok) throw new Error(parsed.problems.join());
+    const env = { OPENROUTER_API_KEY: 'sk-1', X_KEY: 'ck', X_SECRET: 'cs', X_TOKEN: 'at', X_TOKEN_SECRET: 'as' };
+    expect(secretsOf(parsed.config, env).sort()).toEqual(['as', 'at', 'ck', 'cs', 'sk-1']);
   });
 });
 
@@ -146,6 +170,10 @@ describe('configFromEnv', () => {
       WEBSITEKIT_TELEGRAM_CHAT: '@my_channel',
       WEBSITEKIT_WEBHOOK_URL: 'https://hook.example/in',
       WEBSITEKIT_WEBHOOK_SECRET: 'whsec',
+      WEBSITEKIT_X_API_KEY: 'ck',
+      WEBSITEKIT_X_API_SECRET: 'cs',
+      WEBSITEKIT_X_ACCESS_TOKEN: 'at',
+      WEBSITEKIT_X_ACCESS_SECRET: 'as',
       WEBSITEKIT_STATE: '/data/state',
       WEBSITEKIT_SEED: 'https://example.org/v1/minds/0x1/outputs',
     });
@@ -161,14 +189,22 @@ describe('configFromEnv', () => {
         { kind: 'stdout' },
         { kind: 'telegram', tokenEnv: 'WEBSITEKIT_TELEGRAM_TOKEN', chat: '@my_channel' },
         { kind: 'webhook', url: 'https://hook.example/in', secretEnv: 'WEBSITEKIT_WEBHOOK_SECRET' },
+        {
+          kind: 'x',
+          apiKeyEnv: 'WEBSITEKIT_X_API_KEY',
+          apiSecretEnv: 'WEBSITEKIT_X_API_SECRET',
+          accessTokenEnv: 'WEBSITEKIT_X_ACCESS_TOKEN',
+          accessSecretEnv: 'WEBSITEKIT_X_ACCESS_SECRET',
+        },
       ],
       state: '/data/state',
       seed: 'https://example.org/v1/minds/0x1/outputs',
     });
     // Every secret is named, so it is read and hidden as a file's are.
-    expect(secretsOf(parsed.config, { ...ENV, WEBSITEKIT_RPC: 'https://rpc.example/KEY', WEBSITEKIT_TELEGRAM_TOKEN: '9:tok', WEBSITEKIT_WEBHOOK_SECRET: 'whsec' }).sort()).toEqual(
-      ['9:tok', 'https://rpc.example/KEY', 'sk-1', 'whsec'],
-    );
+    const xKeys = { WEBSITEKIT_X_API_KEY: 'ck', WEBSITEKIT_X_API_SECRET: 'cs', WEBSITEKIT_X_ACCESS_TOKEN: 'at', WEBSITEKIT_X_ACCESS_SECRET: 'as' };
+    expect(
+      secretsOf(parsed.config, { ...ENV, ...xKeys, WEBSITEKIT_RPC: 'https://rpc.example/KEY', WEBSITEKIT_TELEGRAM_TOKEN: '9:tok', WEBSITEKIT_WEBHOOK_SECRET: 'whsec' }).sort(),
+    ).toEqual(['9:tok', 'as', 'at', 'ck', 'cs', 'https://rpc.example/KEY', 'sk-1', 'whsec']);
   });
 
   it('has no ceiling by default here either', () => {
@@ -207,6 +243,14 @@ describe('configFromEnv', () => {
     expect(envProblems({ ...ENV, WEBSITEKIT_TELEGRAM_TOKEN: '9:tok' }).join()).toMatch(/go together/);
     expect(envProblems({ ...ENV, WEBSITEKIT_TELEGRAM_CHAT: '@my_channel' }).join()).toMatch(/go together/);
     expect(envProblems({ ...ENV, WEBSITEKIT_WEBHOOK_SECRET: 'whsec' }).join()).toMatch(/needs WEBSITEKIT_WEBHOOK_URL/);
+    const three = { WEBSITEKIT_X_API_KEY: 'ck', WEBSITEKIT_X_API_SECRET: 'cs', WEBSITEKIT_X_ACCESS_TOKEN: 'at' };
+    expect(envProblems({ ...ENV, ...three }).join()).toMatch(/go together: all four, or none/);
+    expect(envProblems({ ...ENV, ...three, WEBSITEKIT_X_ACCESS_SECRET: 'as' })).toEqual([]);
+  });
+
+  it('names the length variable when it is over what X takes', () => {
+    const x = { WEBSITEKIT_X_API_KEY: 'ck', WEBSITEKIT_X_API_SECRET: 'cs', WEBSITEKIT_X_ACCESS_TOKEN: 'at', WEBSITEKIT_X_ACCESS_SECRET: 'as' };
+    expect(envProblems({ ...ENV, ...x, WEBSITEKIT_MAX_CHARS: '500' })).toEqual(['WEBSITEKIT_MAX_CHARS: posts.maxChars is 500, and a post on X is at most 280']);
   });
 
   it('asks for no key for an endpoint that needs none', () => {

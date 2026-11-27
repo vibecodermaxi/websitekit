@@ -1,6 +1,6 @@
 {
   "name": "@websitekit/runner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Run a websitekit bot yourself: read its mind from the chain and IPFS, write its posts with your own model key, keep a receipt of each.",
   "license": "MIT",
   "repository": {
@@ -24,7 +24,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./x": "./src/x.ts"
   },
   "bin": {
     "websitekit-run": "./dist/cli.js"
@@ -42,6 +43,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./x": {
+        "types": "./dist/x.d.ts",
+        "import": "./dist/x.js"
       }
     }
   },

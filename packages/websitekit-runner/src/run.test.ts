@@ -8,6 +8,7 @@ import type { Receipt } from './receipt';
 import { nextId, runPass, type PassDeps } from './run';
 import type { BotSource } from './source';
 import type { Store } from './store';
+import { X_RULE } from './x';
 
 const SITE = '0x5afe000000000000000000000000000000000b07' as const;
 const COLLECTION = '0x64a20ace1a1b47865c83b1c571faad740de77f95' as const;
@@ -164,6 +165,27 @@ describe('runPass', () => {
     const { d, store } = deps({ lines: { now: [line('a', 'x')] }, answers: ['Buy now', 'Fine.'], check: (post) => (post.includes('Buy') ? 'no selling' : null) });
     await runPass(CONFIG, d);
     expect(store.all[0]!.body).toBe('Fine.');
+  });
+
+  it('writes to X’s rules when a channel is X: tells the model, refuses what breaks them, and asks again', async () => {
+    const x = parseConfig({
+      bot: { chain: 46630, token: '3' },
+      model: { endpoint: 'https://openrouter.ai/api/v1', keyEnv: 'K', provider: 'openrouter', default: 'own/model' },
+      ceiling: { usdPerPost: 0.01, prices: 'openrouter' },
+      channels: [{ kind: 'x', apiKeyEnv: 'XK', apiSecretEnv: 'XS', accessTokenEnv: 'XT', accessSecretEnv: 'XTS' }],
+    });
+    if (!x.ok) throw new Error(x.problems.join());
+    const onX = deps({ lines: { now: [line('a', 'x')] }, answers: ['Find me at example.com', 'Find me in your mind.'], check: () => null });
+    await runPass(x.config, onX.d);
+    expect(onX.calls[0]!.system).toContain(X_RULE);
+    expect(onX.calls[1]!.user).toContain('refused: it contains a web address, which a post on X may not');
+    expect(onX.store.all[0]!.body).toBe('Find me in your mind.');
+
+    // Off X, the same words are a post, and the model is never told X's rules.
+    const off = deps({ lines: { now: [line('a', 'x')] }, answers: ['Find me at example.com'] });
+    await runPass(CONFIG, off.d);
+    expect(off.calls[0]!.system).not.toContain(X_RULE);
+    expect(off.store.all[0]!.body).toBe('Find me at example.com');
   });
 
   it('stops on a refused key and records nothing, so the change is still there next pass', async () => {
