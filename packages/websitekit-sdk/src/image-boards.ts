@@ -1087,6 +1087,17 @@ export function buildRentBlockWithPermit(o: {
   };
 }
 
+/** `rent`, for a payer that has already approved the board for the term's cost: as `buildRentBlockWithPermit`, without the permit. */
+export function buildRentBlock(o: {
+  board: Address;
+  tokenId: bigint;
+  tenant: Address;
+  durationSecs: bigint;
+  expectedRatePerDay: bigint;
+}): CallRequest<'rent', [bigint, Address, bigint, bigint]> {
+  return { address: o.board, abi: IMAGE_BOARD_ABI, functionName: 'rent', args: [o.tokenId, namedRecipient(o.tenant), rentalTerm(o.durationSecs), o.expectedRatePerDay] };
+}
+
 /** `extendRentalWithPermit`: the tenant's term becomes `durationSecs` from now, at the current rate. */
 export function buildExtendRentalWithPermit(o: {
   board: Address;
@@ -1101,6 +1112,16 @@ export function buildExtendRentalWithPermit(o: {
     functionName: 'extendRentalWithPermit',
     args: [o.tokenId, rentalTerm(o.durationSecs), o.expectedRatePerDay, o.permit.deadline, o.permit.v, o.permit.r, o.permit.s],
   };
+}
+
+/** `extendRental`, for a tenant that has already approved the board for the new term's cost. */
+export function buildExtendRental(o: {
+  board: Address;
+  tokenId: bigint;
+  durationSecs: bigint;
+  expectedRatePerDay: bigint;
+}): CallRequest<'extendRental', [bigint, bigint, bigint]> {
+  return { address: o.board, abi: IMAGE_BOARD_ABI, functionName: 'extendRental', args: [o.tokenId, rentalTerm(o.durationSecs), o.expectedRatePerDay] };
 }
 
 /** `claimRent`: credits each block's owner what has streamed to them. Permissionless; pays only owners. */
@@ -1131,4 +1152,14 @@ export function buildBuyListedBlockWithPermit(o: {
     functionName: 'buyListedBlockWithPermit',
     args: [o.tokenId, namedRecipient(o.recipient), o.expectedPrice, o.permit.deadline, o.permit.v, o.permit.r, o.permit.s],
   };
+}
+
+/** `buyListedBlock`, for a payer that has already approved the board for `expectedPrice`. */
+export function buildBuyListedBlock(o: {
+  board: Address;
+  tokenId: bigint;
+  recipient: Address;
+  expectedPrice: bigint;
+}): CallRequest<'buyListedBlock', [bigint, Address, bigint]> {
+  return { address: o.board, abi: IMAGE_BOARD_ABI, functionName: 'buyListedBlock', args: [o.tokenId, namedRecipient(o.recipient), o.expectedPrice] };
 }

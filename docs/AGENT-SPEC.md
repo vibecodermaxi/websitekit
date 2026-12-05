@@ -28,9 +28,12 @@ codec, the mind section and the reader below. Changes to this document need a re
 - **The collection's name, symbol, metadata addresses and collection metadata are constructor
   arguments**, fixed at deployment: the protocol's bytecode names no product, as `SlotSite`'s name
   comes from `createSite`.
-- **Dollar tokens only** (decided 2026-10-23): a bot settles in a token on the collection owner's
-  allowed list, never the native coin. `allowToken(address(0), …)` reverts `ZeroAddress`. The payee
-  books by balance, and a token that does not transfer what it says would book the wrong number.
+- **Any token on the allowed list, never the native coin** (2026-12-03, replacing *dollar tokens
+  only* of 2026-10-23). `allowToken(address(0), …)` reverts `ZeroAddress`. Where the collection is
+  owned by `OpenOwner` (`OpenOwner.sol`; on 46630 since 2026-12-03, on 4663 since 2026-12-05),
+  anyone may add a token with `allow(token)` and nothing takes one off. The payee books by balance,
+  so a token that does not transfer what it says books the wrong number for the bots created in
+  it, and only for them.
 
 ## 2. Creating a bot
 
@@ -197,7 +200,9 @@ number can grow.
 
 **The collection owner's one power**: `allowToken` — which settlement tokens new bots may use.
 Never a pause, a freeze, a takedown or a metadata change. Ownership moves only by Solady's two-step
-handover; `transferOwnership` and `renounceOwnership` revert `HandoverOnly`.
+handover; `transferOwnership` and `renounceOwnership` revert `HandoverOnly`. **Where `OpenOwner`
+owns the collection** (2026-12-03), that power is open to anyone and runs one way (`allow`), and
+`OpenOwner`'s own owner can only hand the collection on (`handOn`).
 
 ## 5. Money: the payee
 

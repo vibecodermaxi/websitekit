@@ -21,6 +21,9 @@ import {
   buildExtendRentalWithPermit,
   buildListForRent,
   buildRentBlockWithPermit,
+  buildRentBlock,
+  buildExtendRental,
+  buildBuyListedBlock,
   rentalLive,
   rentUnclaimed,
   buildLowerPrices,
@@ -351,6 +354,14 @@ describe('renting a block (2026-10-20)', () => {
     expect(roundTrip(buildListForRent({ board: BOARD, tokenId: 3n, ratePerDay: 0n, maxDurationSecs: 99n })).args).toEqual([3n, 0n, 0n]);
     expect(roundTrip(buildClaimRent({ board: BOARD, tokenIds: [1n, 4n] })).args).toEqual([[1n, 4n]]);
     expect(roundTrip(buildEditRented({ board: BOARD, tokenId: 3n, contentHash: `0x${'ab'.repeat(32)}` as Hex })).functionName).toBe('editRented');
+  });
+
+  it('encodes the calls for a payer that approved the board instead of signing a permit', () => {
+    expect(roundTrip(buildRentBlock({ board: BOARD, tokenId: 3n, tenant: SELLER, durationSecs: 86_400n, expectedRatePerDay: 9n }))).toEqual({ functionName: 'rent', args: [3n, SELLER, 86_400n, 9n] });
+    expect(roundTrip(buildExtendRental({ board: BOARD, tokenId: 3n, durationSecs: 3_600n, expectedRatePerDay: 9n }))).toEqual({ functionName: 'extendRental', args: [3n, 3_600n, 9n] });
+    expect(roundTrip(buildBuyListedBlock({ board: BOARD, tokenId: 3n, recipient: SELLER, expectedPrice: 5n }))).toEqual({ functionName: 'buyListedBlock', args: [3n, SELLER, 5n] });
+    expect(() => buildRentBlock({ board: BOARD, tokenId: 3n, tenant: ZERO, durationSecs: 3_600n, expectedRatePerDay: 9n })).toThrow(/named/);
+    expect(() => buildBuyListedBlock({ board: BOARD, tokenId: 3n, recipient: ZERO, expectedPrice: 5n })).toThrow(/named/);
   });
 
   it('refuses before sending what the contract would refuse', () => {

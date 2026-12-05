@@ -1031,6 +1031,16 @@ money that has already LEFT the site through `sweepTreasury`, so it is not a fou
 contracts are `EscrowVault.sol`, `EscrowFactory.sol` and `Attestor.sol`, each with the argument in
 its own header; the operator-side design record stays private.
 
+**Which tokens the escrow factory takes is open where `OpenOwner` owns it** (2026-12-03, on 46630
+that day; on 4663 since 2026-12-05). `OpenOwner.sol` owns the escrow factory and the image boards'
+and agents' collections; anyone adds a token to all three lists with `allow(token)`, and nothing
+takes one off. The factory's header gives the risk: balance-delta booking assumes a token that
+transfers what it says.
+A token that does not books the wrong number in the vaults of boards created in it, and only in
+those, since a board's token is fixed at creation. The factory's other powers (`setParams`, and a
+vault's `withdrawReserve`, which pays only the factory's owner) are `OpenOwner`'s owner's, sent
+through it.
+
 ### 10.5 Custody — the decision underneath
 
 A spectrum, and a business-shape choice more than an engineering one:

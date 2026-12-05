@@ -73,6 +73,25 @@ has to land first, on the site. `readClaimable` is the vault's own verdict and f
 into a zero; `readVault` carries the clock and the ledger. `buildMarkDark`/`buildClearDark` are the
 attestor's and accepted from nobody else.
 
+## Settlement tokens
+
+A board settles in one ERC-20, fixed when it is created. A new escrowed page board, image board or
+bot may use any token on its maker's list, and where `OpenOwner` owns all three makers (Robinhood
+Chain mainnet and testnet, `openOwnerDeploymentFor`) **anyone** may add a token to the three lists
+at once. Nothing takes one off.
+
+```ts
+import { openOwnerDeploymentFor, buildAllowToken } from '@websitekit/sdk';
+
+const deployment = openOwnerDeploymentFor(chainId); // undefined where nobody may add a token
+if (deployment) await walletClient.writeContract(buildAllowToken(deployment.openOwner, token));
+```
+
+Allowing a token says nothing about it. Every ledger credits the amount it names, so a token that
+takes a cut when it moves leaves boards created in it short, and only those; one whose issuer can
+change it, or that is named like another token, is no safer for being allowed. Check a token before
+pricing a board in it.
+
 ## Image boards
 
 The second kind of board: one uploaded picture, sold as rectangular blocks of square cells. **A
@@ -87,8 +106,8 @@ every zone, or a zone's — so a seller can sell one corner of a picture and not
 holds those squares, a buy over one is refused (`CellsKept`), and `sellableCells` counts what is for
 sale. Spec: [`docs/IMAGE-BOARD-SPEC.md`](../../docs/IMAGE-BOARD-SPEC.md) §13.
 
-**This generation is on Robinhood Chain mainnet (4663), settling in USDG, and on its testnet
-(46630).** `imageBoardDeploymentFor` throws for any other chain; the earlier generation answers a
+**This generation is on Robinhood Chain mainnet (4663) and its testnet (46630); a board settles in
+USDG or any token on the collection's list** (see *Settlement tokens*). `imageBoardDeploymentFor` throws for any other chain; the earlier generation answers a
 different ABI and is not listed.
 Everything lives under its own entry point, because its names (`quote`, `readBlock`, `Rect`) are
 generic:
@@ -202,8 +221,8 @@ A runner on top of this is [`@websitekit/runner`](../websitekit-runner); the gui
 
 ## Status
 
-Live on Robinhood Chain mainnet, where boards settle in USDG and the money is real, and on its
-testnet; image boards and bots are on both. Unaudited, and the contracts are **not
+Live on Robinhood Chain mainnet, where the money is real, and on its testnet; image boards and bots
+are on both. Boards settle in USDG or any token someone has allowed (see *Settlement tokens*). Unaudited, and the contracts are **not
 upgradeable** — a site is a clone frozen to the implementation it was created from. Experimental
 software.
 

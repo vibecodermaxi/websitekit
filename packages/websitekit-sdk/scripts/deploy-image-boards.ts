@@ -28,7 +28,9 @@
  * **`IMAGE_BOARD_COLLECTION=0x…` moves an existing collection's NEW boards to a new implementation**
  * (2026-10-24, squares not for sale): a new extension and implementation over the renderer the
  * collection's current implementation names, then `setImplementation` — sent by the deployer, who
- * must be the collection's owner. Boards already created keep theirs for good (`implementationOf`).
+ * must be the collection's owner, or, where the collection is owned by this chain's `OpenOwner`
+ * (`openOwnerDeploymentFor`, 46630 since 2026-12-03), sent through it by the deployer as ITS owner.
+ * Boards already created keep theirs for good (`implementationOf`).
  * The collection's name, symbol, owner and metadata are read from it, so none of those variables is
  * asked, and on a testnet `IMAGE_BOARD_TOKEN` must name the token it already allows. The smoke runs
  * against it there.
@@ -68,6 +70,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { openOwnerDeploymentFor } from '../src/addresses';
 import { IMAGE_BOARD_CONFIG_PARAMS } from '../src/image-boards';
 import { ROBINHOOD_MAINNET_USDG } from '../src/settlement';
 import {
@@ -100,6 +103,7 @@ const boardArt = artifact('ImageBoard.sol', 'ImageBoard');
 const extensionArt = artifact('ImageBoardExtension.sol', 'ImageBoardExtension');
 const rendererArt = artifact('ImageBoardRenderer.sol', 'ImageBoardRenderer');
 const collectionArt = artifact('ImageBoardCollection.sol', 'ImageBoardCollection');
+const OPEN_OWNER_ABI = artifact('OpenOwner.sol', 'OpenOwner').abi;
 
 const TEST_USD = { name: 'websitekit Test Dollar', symbol: 'tUSD', decimals: 6 } as const;
 
@@ -236,7 +240,16 @@ console.log(`renderer page     ${rendererPage}?chain=…&board=…`);
 console.log(`collection meta   ${contractURI}`);
 console.log(`protocol terms    ${protocolBps} bps to ${protocolTreasury}, read from SlotSite ${siteImplementation}\n`);
 if (balance === 0n) throw new Error('deployer has no balance');
-if (upgrading && !same(owner, deployer.address)) throw new Error(`${upgrading} is owned by ${owner}: setImplementation must be sent by its owner`);
+/*
+  A collection owned by this chain's `OpenOwner` takes `setImplementation` from it alone, and it from
+  its own owner: the deployer must be that one instead.
+*/
+const openOwner = openOwnerDeploymentFor(activeChain.id);
+const throughOpen = upgrading !== null && openOwner !== undefined && same(owner, openOwner.openOwner);
+const setter = throughOpen ? await read<Address>(openOwner!.openOwner, OPEN_OWNER_ABI, 'owner') : owner;
+if (upgrading && !same(setter, deployer.address)) {
+  throw new Error(`${upgrading} is owned by ${owner}${throughOpen ? `, an OpenOwner owned by ${setter}` : ''}: setImplementation must be sent by ${setter}`);
+}
 if (protocolBps !== 500n) throw new Error(`the protocol generation takes ${protocolBps} bps; image boards were decided at 500`);
 
 // ---------------------------------------------------------------------------
@@ -301,7 +314,8 @@ if (existing) {
 }
 let collection: Address;
 if (upgrading) {
-  await write('setImplementation', upgrading, collectionArt.abi, 'setImplementation', [implementation]);
+  if (throughOpen) await write('setImplementation', openOwner!.openOwner, OPEN_OWNER_ABI, 'setImplementation', [implementation]);
+  else await write('setImplementation', upgrading, collectionArt.abi, 'setImplementation', [implementation]);
   collection = upgrading;
   console.log(`  setImplementation    ${collection} → ${implementation} (boards created before keep theirs)`);
 } else {

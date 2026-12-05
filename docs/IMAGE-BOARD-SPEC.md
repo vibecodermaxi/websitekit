@@ -59,6 +59,11 @@ together and apart from every other board's.
   metadata is fetched from, so its host can move domains; it emits ERC-4906
   `BatchMetadataUpdate(1, max)`). It has no reach into an existing board, its blocks or its money: a
   board runs the implementation it was cloned from, for good.
+- **Who holds them** (2026-12-03): where `OpenOwner` (`OpenOwner.sol`) owns the collection (on
+  46630 since that day, on 4663 since 2026-12-05), anyone may add a settlement token with
+  `allow(token)`, which reaches the escrow factory's and the agents' lists too, and nothing takes
+  one off. `setImplementation` is `OpenOwner`'s owner's, sent through it, and that owner can hand
+  the collection on (`handOn`).
 - **Recorded reason for `setImplementation`** (2026-10-20): a board's code is fixed when it is
   cloned, so a feature added later can only reach boards created after it. Without this power such
   a feature would need a second collection, splitting boards between two NFT collections. A buyer

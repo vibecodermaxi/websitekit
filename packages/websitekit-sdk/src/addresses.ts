@@ -274,6 +274,57 @@ export function escrowDeploymentFor(chainId: number) {
 }
 
 /**
+ * `OpenOwner`, by chain: the owner of the three contracts that keep a list of settlement tokens (the
+ * escrow factory, the image boards' collection and the agents' collection). Anyone may add a token
+ * to all three with `allow(token)`, and nothing takes one off. Its own owner keeps the escrow policy,
+ * the image boards' implementation, escrow reserve and handing any of the three on. Deployed, and the
+ * three moved under it, by `scripts/deploy-open-owner.ts`.
+ *
+ * **46630, 2026-12-03**: owned by the testnet deployer `0x71f0…285c`, as the three were before;
+ * verified on Sourcify (exact match). Its smoke allowed `0x6f4e…0d91a` (a `TestToken`) from a key
+ * that owns none of it.
+ *
+ * **4663, 2026-12-05**: owned by `0x15e1…05c6`, as the three were before (`PLATFORM_ADMINS`); the same
+ * runtime as 46630's outside its immutables, rehearsed on a fork of 4663 first; verified on Sourcify
+ * (exact match), Etherscan and Blockscout. Deployed alone, then the three moved under it the same day,
+ * each read back from the chain. No smoke on mainnet, where an allowed token stays allowed.
+ *
+ * `undefined` for a chain without one, as `escrowDeploymentFor`: there the three keep their owner.
+ */
+export interface OpenOwnerDeployment {
+  chainId: number;
+  openOwner: Address;
+  escrowFactory: Address;
+  imageBoards: Address;
+  agents: Address;
+}
+
+export const ROBINHOOD_TESTNET_OPEN_OWNER: OpenOwnerDeployment = {
+  chainId: ROBINHOOD_TESTNET_CHAIN.id,
+  openOwner: '0x06ddbc8cc2e7a74d9cc6728ce7ab733822da5a82',
+  escrowFactory: '0xbe82523ae5d552daf772c4075a38c9b9c202eb86',
+  imageBoards: '0xf9bbc1705551078bcfe61810119550331c34d0ac',
+  agents: '0x64a20ace1a1b47865c83b1c571faad740de77f95',
+};
+
+export const ROBINHOOD_MAINNET_OPEN_OWNER: OpenOwnerDeployment = {
+  chainId: ROBINHOOD_MAINNET_CHAIN.id,
+  openOwner: '0xb0a2af1e5e4d2dd0ebedc0e04b425e41f139fead',
+  escrowFactory: '0x6325e655f01c1c2f5d7f05de230a31a9ddc82513',
+  imageBoards: '0xce66db2d54420cf29bdf1d5c252c3b6a2b730892',
+  agents: '0xe32dd6c1a1bcbf2e3f85ce03927d91c9755b5902',
+};
+
+export const OPEN_OWNER_DEPLOYMENTS: Readonly<Record<number, OpenOwnerDeployment>> = {
+  [ROBINHOOD_TESTNET_OPEN_OWNER.chainId]: ROBINHOOD_TESTNET_OPEN_OWNER,
+  [ROBINHOOD_MAINNET_OPEN_OWNER.chainId]: ROBINHOOD_MAINNET_OPEN_OWNER,
+};
+
+export function openOwnerDeploymentFor(chainId: number): OpenOwnerDeployment | undefined {
+  return OPEN_OWNER_DEPLOYMENTS[chainId];
+}
+
+/**
  * The TESTNET demo board — native ETH, the scaffold's default before mainnet (§6). **v2, seeded
  * 2026-08-19 by `scripts/seed-demo.ts`.**
  *

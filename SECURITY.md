@@ -27,6 +27,12 @@ which settlement tokens a new board may use (`allowToken`). Ownership moves only
 handover and cannot be renounced. The addresses are `imageBoardDeploymentFor` in
 `@websitekit/sdk/image-boards`, and the owner is whatever `owner()` on the collection answers.
 
+**On Robinhood Chain (mainnet and testnet), `OpenOwner` owns the escrow factory and both
+collections.** Anyone may add a settlement token to all three lists through it (`allow`), and
+nothing in it takes one off. The escrow policy, the reserve and the image boards' implementation
+stay its owner's, sent through it, and its owner can hand the three on (`handOn`). Its address is
+`openOwnerDeploymentFor` in `@websitekit/sdk`.
+
 Put in only what you can afford to lose.
 
 ## Reporting a vulnerability
@@ -96,4 +102,7 @@ These are design decisions rather than oversights, and reporting them is not nec
   that risk, not a contract guarantee, and it was always going to be the case.
 - **The settlement token's issuer may be able to freeze or pause transfers.** That is a property of
   the token a site was configured with, chosen per site and frozen at issue.
+- **Anyone may allow any token through `OpenOwner`, and a bad token hurts its own boards.** Ledgers
+  credit the amount a transfer names, so a token that takes a cut when it moves leaves the boards
+  created in it short. A board's token is fixed at creation, so no other board is reached.
 - **A slot key is permanent once registered.** Renaming addresses a different, unregistered slot.

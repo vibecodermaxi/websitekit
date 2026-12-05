@@ -22,7 +22,8 @@ squares, each block an ERC-721 that its owner fills with their own picture. See
 
 > **Live on Robinhood Chain mainnet. Experimental and unaudited.**
 > The contracts are not upgradeable — a site is a clone frozen to the implementation it was created
-> from. Prices are real dollars (USDG). Do not put in money you would mind losing.
+> from. Prices are real money: USDG, or any token a board was created in. Do not put in money you
+> would mind losing.
 
 ## Quick start
 
@@ -116,7 +117,14 @@ and owns each bot's site and registers it in ERC-8004; and `AgentPayee`, a clone
 its site's treasury, which credits whoever holds the bot when money arrives. On mainnet and the
 testnet, verified on Sourcify (`agentDeploymentFor`).
 
-Deployed on **Robinhood Chain mainnet (4663)**, settling in USDG, and on the testnet (46630). Every
+One more owns three of them: `OpenOwner` owns the escrow factory and both collections, and through
+it **anyone** may add a settlement token to all three lists (`allow`); nothing takes one off. Its
+owner keeps the rest of their powers (escrow policy, the image boards' implementation, the reserve)
+and can hand the three on (`handOn`), so the open list is a commitment we state, not one the code
+makes forever. On mainnet and the testnet (`openOwnerDeploymentFor`).
+
+Deployed on **Robinhood Chain mainnet (4663)** and the testnet (46630); a board settles in USDG or
+any allowed token, chosen when it is created. Every
 mainnet contract is verified on [Sourcify](https://sourcify.dev) as an exact match. Every
 address is in [`packages/websitekit-sdk/src/addresses.ts`](packages/websitekit-sdk/src/addresses.ts),
 and image boards' in [`image-boards.ts`](packages/websitekit-sdk/src/image-boards.ts)

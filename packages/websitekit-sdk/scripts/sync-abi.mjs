@@ -38,6 +38,7 @@ export const TARGETS = [
   ['EscrowVault.sol', 'EscrowVault', 'EscrowVault.json'],
   ['EscrowFactory.sol', 'EscrowFactory', 'EscrowFactory.json'],
   ['Attestor.sol', 'Attestor', 'Attestor.json'],
+  ['OpenOwner.sol', 'OpenOwner', 'OpenOwner.json'],
   ['ImageBoard.sol', 'ImageBoard', 'ImageBoard.json'],
   ['ImageBoardCollection.sol', 'ImageBoardCollection', 'ImageBoardCollection.json'],
   ['ImageBoardRenderer.sol', 'ImageBoardRenderer', 'ImageBoardRenderer.json'],
