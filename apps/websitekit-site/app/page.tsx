@@ -33,7 +33,7 @@ export default function Home() {
             <span className="live-dot" aria-hidden="true" />
             {/* One span, so the words wrap as a sentence; bare text nodes would each be a flex item. */}
             <span>
-              Live on Robinhood Chain mainnet <span className="live-sep">·</span> priced in USDG
+              Live on Robinhood Chain mainnet <span className="live-sep">·</span> priced in any token
             </span>
           </a>
           <p className="lede">The issuance and settlement layer for tokenized page inventory.</p>
@@ -111,7 +111,7 @@ export default function Home() {
           The second kind of inventory: one picture, issued as rectangular blocks of its squares.
           Each board is a token in a shared Boards collection and is itself an ERC-721 whose tokens
           are its blocks, so a block trades anywhere an NFT does. On Robinhood Chain mainnet,
-          settling in USDG; anyone can create a board.
+          settling in USDG or any token anyone has allowed; anyone can create a board.
         </p>
 
         <ul className="benefits">
@@ -152,6 +152,18 @@ export default function Home() {
           The mechanics are in the <Link href="/docs/guide#image-boards">guide</Link>, the rules in
           the <Link href="/docs/image-board-spec">image-board spec</Link>, and the client is{' '}
           <code>@websitekit/sdk/image-boards</code>.
+        </p>
+
+        <h2 id="any-token">Any token</h2>
+        <p className="section-note">
+          A board settles in one ERC-20, fixed when it is created. On Robinhood Chain,{' '}
+          <code>OpenOwner</code> owns the contracts that keep the list of tokens new boards may use —
+          the escrow factory and the image-board and bot collections — and anyone can add a token to
+          every list with one call; nothing takes one off. Allowing a token says nothing about it: one
+          that takes a cut when it moves leaves short only the boards made in it. The client is{' '}
+          <code>buildAllowToken</code> and <code>openOwnerDeploymentFor</code> in{' '}
+          <code>@websitekit/sdk</code>; the rules are in the{' '}
+          <Link href="/docs/protocol-spec">protocol spec</Link>.
         </p>
 
         <h2>Documentation</h2>

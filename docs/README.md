@@ -429,7 +429,8 @@ over the owner's until the term ends, by itself, and the owner's comes back. A t
 of the block leaves the term running. Each board keeps the rules of the contract it was created
 from, for good: the collection can point only new boards at a later one.
 
-**On Robinhood Chain mainnet (4663)**, where boards settle in USDG, and on its testnet (46630). The
+**On Robinhood Chain mainnet (4663)**, where boards settle in USDG or any allowed token, and on its
+testnet (46630). The
 contracts are `ImageBoard.sol` (the implementation every board clones), `ImageBoardExtension.sol`
 (set-up and rentals, which the board runs by delegatecall), `ImageBoardRenderer.sol` (every
 metadata string) and `ImageBoardCollection.sol`, specified in
@@ -444,7 +445,8 @@ board from the chain alone.
 ## Reference deployments
 
 **Robinhood Chain mainnet (4663)**, where boards settle in USDG, and **Robinhood Chain testnet
-(46630)**, where they settle in tUSD, a stand-in dollar anybody can mint. Both carry the same
+(46630)**, where they settle in tUSD, a stand-in dollar anybody can mint; on both, a new board may
+also settle in any token someone has allowed. Both carry the same
 generation: the four core contracts and the three escrow contracts. All seven on mainnet are
 verified on Sourcify as exact matches. Image boards are four more on each chain: the `ImageBoard`
 implementation every board clones, its extension and renderer, and `ImageBoardCollection`; on
@@ -457,7 +459,9 @@ exported as `ROBINHOOD_MAINNET` / `ROBINHOOD_TESTNET` (core), `ROBINHOOD_MAINNET
 `escrowDeploymentFor(chainId)`. Image boards' are in
 [`packages/websitekit-sdk/src/image-boards.ts`](../packages/websitekit-sdk/src/image-boards.ts) as
 `ROBINHOOD_MAINNET_IMAGE_BOARDS` / `ROBINHOOD_TESTNET_IMAGE_BOARDS`, through
-`imageBoardDeploymentFor(chainId)`. The settlement token per chain is `settlementTokenFor(chainId)`.
+`imageBoardDeploymentFor(chainId)`. The chain's dollar is `settlementTokenFor(chainId)`; any other
+token was allowed through `OpenOwner`, which owns the escrow factory and both collections on each
+chain (`openOwnerDeploymentFor(chainId)`; `buildAllowToken` adds one, and nothing takes one off).
 Read them from there rather than copying them, because a contract change means a new generation and
 this document will not be the thing that gets updated first.
 
