@@ -152,6 +152,16 @@ export type { EscrowParams, BuildCreateEscrowedSiteOptions, VaultState, VaultDep
 // Who may add a settlement token: `OpenOwner`, where it owns the three lists (`openOwnerDeploymentFor`).
 export { OPEN_OWNER_ABI, buildAllowToken } from './open-owner';
 
+// Whether a holder has let a marketplace trade their pieces: the stale-listing warning (§11.3).
+export {
+  SEAPORT_ADDRESSES,
+  OPENSEA_CONDUIT,
+  SEAPORT_CONDUITS,
+  marketplaceOperatorsFor,
+  readMarketplaceApprovals,
+} from './marketplaces';
+export type { MarketplaceApprovalQuery } from './marketplaces';
+
 // Site config — the file a builder edits (§0).
 export {
   defineSite,

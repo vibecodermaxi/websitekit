@@ -1160,7 +1160,9 @@ Mostly re-verification — §11.1 pointed at a different chain — with **one ge
 has no marketplace. On Base it is live on day one: a position listed at 5 ETH stays takeable at its
 formula price the same minute. The SDK's re-acquisition warning — checking `isApprovedForAll`
 against known marketplace operators — is deferred today and **must ship before a Base launch**. It
-is periphery, not bytecode, so it does not reopen the audit.
+is periphery, not bytecode, so it does not reopen the audit. **Built 2026-12-12**, once Seaport and
+OpenSea were found on RH Chain itself: the SDK's `readMarketplaceApprovals` (`marketplaces.ts`). A
+picture board's block is exposed without any re-acquisition, since a take moves no token.
 
 Also re-verify: USDC's canonical address **by address, not label**; `permit` support; and EIP-7702
 availability, which §1.3's approval-batching plan depends on.
